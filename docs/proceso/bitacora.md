@@ -217,23 +217,29 @@ diccionarios. El texto del cursor ("View" / "Ver") también.
 
 ---
 
-## Datos en vivo: Last.fm
+## Datos en vivo
 
 **Qué se hizo.** El adapter de Vercel, con el sitio todavía estático salvo una
 ruta; las variables de entorno validadas con `astro:env`; el endpoint
-`/api/now-playing.json`, que pide a Last.fm lo que estoy escuchando y lo
-devuelve normalizado, con un estado para cada error y caché en la CDN; y el
-widget en el About, con sus seis estados. Las dos redirecciones del sitio (`/`
-y el CV) pasaron a ser HTTP reales desde la configuración de Astro.
+`/api/now-playing.json`, que pide lo que estoy escuchando y lo devuelve
+normalizado, con un estado para cada error y caché en la CDN; y el widget en
+el About, con sus estados. Las dos redirecciones del sitio (`/` y el CV)
+pasaron a ser HTTP reales desde la configuración de Astro.
 
 El widget pasó por pestañas y por un tocadiscos con selección, y quedó
-pasivo: un vinilo dibujado en SVG, arriba el tema que suena o el último,
-abajo la lista, y cada tema como link a Last.fm. El disco gira siempre, como
-ambiente, y un cartel "En vivo" dice si estoy escuchando. La interacción
-principal del sitio pasó a Skills (ver "Home: Skills, Stack e indexación").
-El porqué de cada paso está en [decisiones.md](decisiones.md): "De pestañas a
-tocadiscos", "El widget queda pasivo", "El disco gira siempre" y "Sin detalle
-por tema".
+pasivo: un vinilo dibujado en SVG, arriba el tema que suena o el último y
+abajo la lista. El disco gira siempre, como ambiente, y un cartel "En vivo"
+dice si estoy escuchando. La interacción principal del sitio pasó a Skills
+(ver "Home: Skills, Stack e indexación"). El porqué de cada paso está en
+[decisiones.md](decisiones.md): "De pestañas a tocadiscos", "El widget queda
+pasivo", "El disco gira siempre" y "Sin detalle por tema".
+
+**De Last.fm a ListenBrainz.** El widget empezó con la API de Last.fm. Cuando
+pasó a exigir una suscripción paga (el endpoint respondía su error 33), se
+migró a ListenBrainz, que se lee sin clave. El endpoint conservó la forma de
+la respuesta y los estados; salieron la clave secreta y el estado de perfil
+privado. El tema destacado ganó la portada, como etiqueta del vinilo, y los
+temas pasaron a texto: el único link es el crédito, al perfil público.
 
 **Qué costó.**
 
@@ -250,30 +256,31 @@ por tema".
   gana. Lo comprobé buildeando: el adapter escribe la regla y Astro deja de
   generar la página. Como no está documentado, la configuración generada se
   revisa después de cada actualización (ver "Cómo se verifica").
-- **Una variable secreta obligatoria rompe el endpoint sin explicación.**
-  Astro valida las secretas al importarlas: si falta, el módulo falla al
-  cargar y la respuesta es un 500 genérico. Las dos variables son opcionales
-  y el endpoint chequea que estén, para responder `not-configured`.
-- **Lo que la documentación de Last.fm no dice.** Lo averigüé con pedidos
-  reales: los errores llegan como JSON con un status HTTP distinto de 200 (así
-  que el JSON se lee siempre); no manda headers de caché, así que no hay una
-  duración suya que respetar; el error 6, que la documentación describe como
-  "faltan parámetros", es el que devuelve para un usuario inexistente; y con
-  un solo tema devuelve un objeto en vez de una lista. Que el error 17
-  signifique "perfil privado" es comportamiento conocido, no documentado para
-  este método.
-- **Probar cada estado sin romper nada.** Para forzar los errores de Last.fm,
+- **Una variable obligatoria rompe el endpoint sin explicación.** Astro valida
+  las variables al importarlas: si falta, el módulo falla al cargar y la
+  respuesta es un 500 genérico. La variable es opcional y el endpoint chequea
+  que esté, para responder `not-configured`.
+- **Un emparejamiento equivocado.** Cada escucha de ListenBrainz trae lo que
+  registró el reproductor y un emparejamiento con MusicBrainz, que es de donde
+  sale la portada. El emparejamiento a veces se equivoca: "Drake – Sticky"
+  quedó como "Adam Drake – Up Sticks". Los nombres salen siempre de lo
+  registrado, y la portada se usa solo si título y artista coinciden; sobre
+  las últimas 50 escuchas, 45 pasan.
+- **Dos pedidos y un límite de uno por segundo.** El tema en curso y las
+  escuchas son dos endpoints, y la documentación pide no pasar de un pedido
+  por segundo y mandar un `User-Agent` con un contacto. El endpoint espera un
+  segundo entre los dos y, si el segundo falla, responde igual sin "en vivo".
+- **Escuchas que llegan tarde.** Comparando cuándo sonó cada tema con cuándo
+  entró a ListenBrainz, las escuchas importadas llegan entre 2 y 4 horas
+  después, y sin tema en curso.
+- **Una portada que tarda.** Cover Art Archive redirige a Internet Archive, y
+  la imagen tardó entre 1,5 y 4,4 segundos. La G queda debajo y la portada
+  entra con un fundido cuando carga; si falla, queda la G.
+- **Probar cada estado sin romper nada.** Para forzar los errores de la API,
   el tiempo agotado y las respuestas inesperadas, el servidor de desarrollo
-  cargó un reemplazo de `fetch`, fuera del repositorio, que intercepta solo los
-  pedidos a Last.fm. Así se probaron los diecisiete casos sin tocar el código
+  cargó un reemplazo de `fetch`, fuera del repositorio, que intercepta solo
+  los pedidos a la API de música. Así se probó cada caso sin tocar el código
   del endpoint.
-- **La clave viaja en la URL del pedido a Last.fm.** Por eso el endpoint
-  nunca loguea la URL, ni siquiera en los errores de red.
-- **Los términos de Last.fm.** Excluyen las imágenes y el arte de los discos,
-  así que el widget no muestra portadas. Piden acreditar con un botón
-  *"powered by AudioScrobbler"* que Last.fm ya no publica: el crédito es un
-  link de texto, "vía Last.fm". El título del tema destacado enlaza a su
-  página en Last.fm.
 - **Un alto que cambia sin saltos.** El widget cambia de alto entre estados.
   CSS no anima desde ni hacia `auto`: un `ResizeObserver` mide el contenido,
   el alto se pasa en píxeles y la primera medida se aplica sin animar. El
@@ -298,14 +305,9 @@ por tema".
   a una segunda línea que no se ve, y se lleva el separador.
 - **Probar la isla sin navegador.** Para recorrer cada estado, la isla real se
   montó en jsdom, instalado fuera del repositorio, con respuestas falsas del
-  endpoint. Se probaron los datos con y sin un tema sonando, la lista con uno
-  o con seis temas, las filas sin artista, los cinco tipos de error, la falla
-  de red y el JSON inválido; además, los links de las filas (destino, pestaña
-  nueva y aviso para lector de pantalla), los atributos ARIA y el cartel
-  prendido y apagado. **Límite**: jsdom no aplica CSS, así que estas pruebas
-  confirman qué clases tiene cada elemento, no qué hace la cascada. Lo que
-  depende del orden de las reglas se revisa en el CSS del build y en el
-  navegador.
+  endpoint. **Límite**: jsdom no aplica CSS, así que estas pruebas confirman
+  qué clases tiene cada elemento, no qué hace la cascada. Lo que depende del
+  orden de las reglas se revisa en el CSS del build y en el navegador.
 
 ---
 
@@ -322,8 +324,8 @@ responde `X-Vercel-Cache: HIT` en el segundo pedido.
 
 **Cómo se evitó que la URL quedara caída.**
 
-- **Las variables antes que el código.** Las dos variables de Last.fm se
-  cargaron en el proyecto de producción antes de conectarlo a este
+- **Las variables antes que el código.** Las variables del widget de música
+  se cargaron en el proyecto de producción antes de conectarlo a este
   repositorio. Sin ellas el sitio no se rompe (el endpoint responde
   `not-configured`), pero el widget habría salido vacío en el primer deploy.
 - **El framework del proyecto.** El preset de Vercel pasó de Next.js a Astro,
@@ -424,10 +426,7 @@ En cada etapa, antes de commitear:
 - Que las islas reciban solo los textos y datos que muestran: ningún texto de
   otros proyectos ni de otros idiomas viaja al navegador.
 - Un control de secretos y otro de palabras que no corresponden al
-  repositorio, los dos con `git grep -I`. Además, que el valor de la clave de
-  Last.fm no aparezca en ningún archivo de la salida del build
-  (`.vercel/output/`, incluida la función del servidor) ni del repositorio.
-  El script que lo busca imprime solo nombres de archivo, nunca el valor.
+  repositorio, los dos con `git grep -I`.
 - En producción, con `curl -I`: `/` da 307 a `/en/` con
   `Accept-Language: en-US` y a `/es/` con `es-AR`, con `fr` o sin header,
   siempre con `Vary: Accept-Language`; `/en` y las páginas de caso sin barra
@@ -436,12 +435,14 @@ En cada etapa, antes de commitear:
   URL inexistente da 404 y el endpoint responde con `X-Vercel-Cache: HIT` en
   el segundo pedido. Las pruebas de `/` se repiten después de actualizar
   Astro o el adapter de Vercel.
-- Los estados del widget de música, con la isla montada en jsdom (fuera del
-  repositorio) y respuestas falsas del endpoint: cada estado, los links de la
-  lista, sus atributos ARIA y el cartel "En vivo". Como jsdom no aplica CSS,
-  lo que depende de la cascada se revisa además en el CSS del build, y el
-  layout (por ejemplo, que el widget no supere al texto del About) se mide
-  en Chrome headless.
+- Los estados del widget de música, de punta a punta: el servidor de
+  desarrollo con un reemplazo de `fetch` (fuera del repositorio) que simula
+  cada respuesta de ListenBrainz, y la home en Chrome headless en los dos
+  idiomas y los dos temas, a 375 y 1440 px. Se revisan el estado de cada
+  respuesta, la portada (con, sin y rota), el cartel "En vivo", que el único
+  link sea el del crédito y que el endpoint espere un segundo entre sus dos
+  pedidos. El layout (por ejemplo, que el widget no supere al texto del
+  About) también se mide en Chrome headless.
 - El cambio de idioma, en Chrome headless manejado por DevTools Protocol, con
   click real en el selector: desde Skills, Stack y la mitad de Proyectos en
   la home y desde la mitad de un caso, en ida y vuelta, a 375 y 1440 px, con
@@ -466,11 +467,14 @@ En cada etapa, antes de commitear:
 
 ## Abierto
 
+- **"En vivo" apagado.** Mientras las escuchas lleguen a ListenBrainz
+  importadas, y no directo desde el reproductor, llegan con horas de demora y
+  sin tema en curso.
 - **Probar en el navegador** todo lo interactivo (cursor, menú, tema,
   wordmark, parallax, grilla de puntos, entradas, copiado del mail,
   back-to-top, widget de música), en los dos idiomas, con movimiento
   reducido y en táctil.
-- **El crédito del widget sobre la card en tema oscuro.** "vía Last.fm" va
+- **El crédito del widget sobre la card en tema oscuro.** "vía ListenBrainz" va
   en `--ink-muted` sobre la superficie de la card, y ahí da 4,10:1; contra el
   fondo de la página sí llega a 4,5:1.
 - **Títulos sin JavaScript.** Los títulos que entran letra por letra salen del

@@ -21,7 +21,7 @@ Cada caso de estudio cuenta el problema, las decisiones y el resultado. La home 
 | Imágenes | `astro:assets`, optimizadas a WebP en el build |
 | Tipografías | Space Grotesk, Geist y Geist Mono, servidas desde el sitio con la API de fuentes de Astro |
 | Íconos | simple-icons (herramientas) y Lucide (interfaz) |
-| Datos en vivo | API de Last.fm, detrás de un endpoint propio |
+| Datos en vivo | API de ListenBrainz, detrás de un endpoint propio |
 | Indexación | `@astrojs/sitemap`, `robots.txt` y `llms.txt` |
 | Deploy | Vercel, con el adapter `@astrojs/vercel` |
 
@@ -37,11 +37,10 @@ npm run dev      # desarrollo en http://localhost:4321
 npm run build    # build de producción en .vercel/output/
 ```
 
-El widget de música necesita `LASTFM_API_KEY` y `LASTFM_USERNAME`: copiar
-`.env.example` como `.env` y completarlas (la clave se pide en
-[last.fm/api/account/create](https://www.last.fm/api/account/create)). Sin
-ellas el sitio funciona igual y el widget muestra que la música no está
-disponible.
+El widget de música necesita `LISTENBRAINZ_USERNAME`, el usuario de
+[ListenBrainz](https://listenbrainz.org) cuyas escuchas muestra: copiar
+`.env.example` como `.env` y completarla. No hace falta clave. Sin ella el
+sitio funciona igual y el widget muestra que la música no está disponible.
 
 ## Componentes
 
@@ -127,51 +126,70 @@ disponible.
 ## Datos en vivo
 
 ```
-Spotify ──► Last.fm ──► /api/now-playing.json ──► NowPlaying (navegador)
-          (scrobbling)   función de Vercel, con la clave
+ListenBrainz ──► /api/now-playing.json ──► NowPlaying (navegador)
+                 función de Vercel
 ```
 
-- **Origen.** Lo que escucho en Spotify se registra en Last.fm. El endpoint
-  [`now-playing.json.js`](src/pages/api/now-playing.json.js) pide a Last.fm
-  `user.getRecentTracks` y devuelve solo título, artista, álbum, link y fecha
-  de cada tema.
-- **La clave.** `LASTFM_API_KEY` es una variable secreta de servidor
-  (`astro:env`): solo la lee el endpoint, que corre a pedido en el
-  servidor. No aparece en el HTML ni en el JavaScript del navegador, que nunca
-  habla con Last.fm. En producción, las dos variables se cargan en las
-  variables de entorno del proyecto de Vercel; en local, en `.env`.
-- **Escuchando ahora o lo último.** Last.fm marca el tema en curso con
-  `nowplaying`. El endpoint pide 6 temas y devuelve el que suena (si hay)
-  seguido de los últimos 5. El widget muestra 5 contando el destacado: arriba
-  el que suena o el último, y la lista empieza por ese mismo tema. Si hay uno
-  en curso, se prende el cartel "En vivo" y su fila lleva un ecualizador.
+- **Origen.** Lo que escucho queda registrado en
+  [ListenBrainz](https://listenbrainz.org), que publica las escuchas de cada
+  usuario sin pedir clave. El endpoint
+  [`now-playing.json.js`](src/pages/api/now-playing.json.js) pide
+  `/1/user/{usuario}/listens` y `/1/user/{usuario}/playing-now`, y devuelve
+  solo título, artista, álbum, portada y fecha de cada tema. El navegador
+  nunca habla con ListenBrainz.
+- **Configuración.** `LISTENBRAINZ_USERNAME` es una variable pública de
+  servidor (`astro:env`): el usuario no es un secreto, pero solo lo leen el
+  endpoint y el About, en el build, para el link al perfil. En producción va
+  en las variables de entorno del proyecto de Vercel; en local, en `.env`.
+- **Escuchando ahora o lo último.** El endpoint pide primero los últimos 5 y,
+  un segundo después, el tema en curso: la API pide no hacer más de un pedido
+  por segundo. Si el segundo pedido falla, el widget muestra los últimos 5
+  sin "en vivo". El endpoint devuelve el que suena (si hay) seguido de los
+  últimos 5, y el widget muestra 5 contando el destacado. Si hay uno en
+  curso, se prende el cartel "En vivo" y su fila lleva un ecualizador.
+- **Nombres y portadas.** Título, artista y álbum salen de lo que registró el
+  reproductor (`track_metadata`), no del emparejamiento con MusicBrainz
+  (`mbid_mapping`), que a veces se equivoca de tema. La portada sí sale del
+  emparejamiento, de [Cover Art Archive](https://coverartarchive.org), y por
+  eso se usa solo si el título y el artista coinciden, sin contar mayúsculas,
+  acentos, puntuación, invitados ("feat.") ni el sufijo de remasterización.
+  Va solo en el tema destacado, como etiqueta del vinilo. Sin portada, o
+  mientras carga, la etiqueta es la G.
+- **Links.** Los temas van como texto. El único link es el crédito, "vía
+  ListenBrainz", al perfil público.
 - **Actualización y caché.** El widget pide los datos al entrar en pantalla y
   de nuevo al volver a la pestaña, si pasó más de un minuto. Las respuestas
   correctas se guardan 30 s en la CDN de Vercel
-  (`s-maxage=30, stale-while-revalidate=60`): Last.fm recibe como mucho un
-  pedido cada 30 s por región. Los errores no se cachean, y el pedido a
-  Last.fm se corta a los 5 s.
-- **Límite de pedidos.** Last.fm limita los pedidos por IP y, al pasarse,
-  responde el error 29. La caché de 30 s es lo que evita llegar ahí. Si igual
-  llega, el endpoint responde `rate-limited` con 503 y sin caché, así el
-  pedido siguiente vuelve a intentar.
+  (`s-maxage=30, stale-while-revalidate=60`): ListenBrainz recibe como mucho
+  dos pedidos cada 30 s por región. Los errores no se cachean, y cada pedido a
+  ListenBrainz se corta a los 5 s.
+- **Límite de pedidos.** ListenBrainz informa cuántos pedidos quedan en
+  `X-RateLimit-Remaining` y responde 429 al pasarse. Si después del primer
+  pedido no queda ninguno, el endpoint no pide el tema en curso. Un 429
+  responde `rate-limited` con 503 y sin caché, así el pedido siguiente vuelve
+  a intentar. Cada pedido lleva un `User-Agent` con el nombre de la
+  aplicación y la URL del sitio, como pide la documentación.
+- **Demora.** Las escuchas pueden llegar a ListenBrainz horas después de
+  sonar, según cómo se registren; mientras tanto, el widget muestra las
+  últimas que ya llegaron.
 - **Respuesta.** Siempre JSON con un campo `state`:
 
   ```json
   { "state": "ok", "tracks": [{ "title": "…", "artist": "…", "album": "…",
-    "url": "https://www.last.fm/…", "isNowPlaying": true, "playedAt": null }] }
+    "coverUrl": "https://coverartarchive.org/release/…-250.jpg",
+    "isNowPlaying": true, "playedAt": null }] }
   ```
 
-  `ok` y `empty` (con `tracks: []`) responden 200. Los errores llevan solo
-  `state`: `private` (403), `user-not-found`, `invalid-key` y `key-suspended`
-  (502), `rate-limited` (503), `unavailable` (503 si Last.fm está caído, 502
-  si falla el pedido o la respuesta no se entiende), `timeout` (504) y
-  `not-configured` (500, faltan las variables).
+  `coverUrl` es `null` si no hay portada confiable, y `playedAt` es `null` en
+  el tema que suena. `ok` y `empty` (con `tracks: []`) responden 200. Los
+  errores llevan solo `state`: `user-not-found` (502), `rate-limited` (503),
+  `unavailable` (503 si ListenBrainz está caído, 502 si rechaza el pedido o
+  la respuesta no se entiende), `timeout` (504) y `not-configured` (500,
+  falta la variable).
 - **Estados del widget.**
   - Al cargar: un esqueleto con las medidas del contenido, sin saltos de alto.
   - Sin temas: "Todavía no registré ningún tema."
-  - Perfil privado: "Mi historial de Last.fm está en privado."
-  - Cualquier otro error: "No pude cargar la música ahora."
+  - Cualquier error: "No pude cargar la música ahora."
   - Sin JavaScript, el widget no se muestra.
 
 ## Responsive y accesibilidad
@@ -240,9 +258,12 @@ detalle en [docs/proceso/uso-de-ia.md](docs/proceso/uso-de-ia.md).
 - [Space Grotesk](https://github.com/floriankarsten/space-grotesk),
   [Geist y Geist Mono](https://github.com/vercel/geist-font):
   [SIL Open Font License 1.1](https://openfontlicense.org).
-- Datos de música de [Last.fm](https://www.last.fm), bajo los
-  [términos de su API](https://www.last.fm/api/tos): uso no comercial,
-  crédito con link ("vía Last.fm" en el widget) y sin portadas de discos.
+- Datos de música de [ListenBrainz](https://listenbrainz.org), de la
+  MetaBrainz Foundation, publicados bajo
+  [CC0](https://creativecommons.org/publicdomain/zero/1.0/). El widget los
+  acredita con un link al perfil ("vía ListenBrainz").
+- Portadas de [Cover Art Archive](https://coverartarchive.org) (MetaBrainz e
+  Internet Archive). No son CC0: cada portada pertenece a sus dueños.
 
 ## Limitaciones y mejoras
 

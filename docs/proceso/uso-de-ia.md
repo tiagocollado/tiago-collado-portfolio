@@ -35,7 +35,11 @@ tema, táctil) y el juicio visual final los pongo yo, en el navegador.
   construyó después de mi aprobación. Hizo lo mismo con cada versión de su
   interacción: el patrón de accesibilidad, los estados nuevos y cómo crece
   sin saltos. Cuando cambié las pestañas por el tocadiscos, bajó el concepto
-  a un diseño en los dos temas y en celular.
+  a un diseño en los dos temas y en celular. Cuando la API de música que
+  usaba pasó a ser paga, leyó la documentación de ListenBrainz, hizo pedidos
+  reales con mi usuario y propuso cómo armar las portadas sin confiar en un
+  emparejamiento que a veces se equivoca; después reescribió el endpoint y el
+  widget.
 - **Home entre el hero y el cierre.** Armó una tabla de evidencia solo con el
   contenido de los casos (qué skill aparece en qué caso, con qué métodos y
   con qué cita). Después implementó Skills, la fila de puntos del hero, el
@@ -88,6 +92,12 @@ y que el cartel "En vivo" se prenda cuando estoy escuchando.
   compacta (381 px) era más alta que el texto del About (292 px) y quedaba a
   7 px del claim. Lo detectó midiendo con Chrome headless antes de
   entregarlo, y lo resolvió sin tocar el alto táctil de las filas.
+- En la migración a ListenBrainz, el primer diagrama del README decía que lo
+  que escucho llega directo a ListenBrainz, cuando hoy llega importado; lo
+  detectó al releer y lo corrigió antes de entregarlo. Su primer conteo de
+  portadas (44 de 50 escuchas) salió de una versión preliminar de la regla de
+  coincidencia; antes de documentarlo lo recalculó con el código final del
+  endpoint (45).
 - La primera definición de Skills activaba una skill al recibir foco. Antes de
   implementarlo, la IA marcó que, con el panel debajo de los nombres, al
   tabular se activaría cada nombre y con Tab no se llegaría a los links de
@@ -108,13 +118,14 @@ y que el cartel "En vivo" se prenda cuando estoy escuchando.
 - **Arquitectura.** La directiva de hidratación de cada isla; que ningún texto
   accesible quede fijo en un idioma; las animaciones de entrada en CSS y el
   título letra por letra como isla chica.
-- **Widget.** Su lugar en el About, sin portadas y sin detalle por tema. El
+- **Widget.** Su lugar en el About, sin detalle por tema. El
   cambio de las pestañas al tocadiscos, sin tiempo relativo ni flechas. El
   disco que gira siempre, como ambiente, con un cartel "En vivo" para el
   estado real (la IA recomendó qué anunciar con el cartel apagado: nada). La
   jerarquía del About: el widget después de la firma, más compacto. Y al
-  final, sacar la selección: el widget quedó pasivo y cada fila es un link a
-  Last.fm.
+  final, sacar la selección: el widget quedó pasivo. En la migración a
+  ListenBrainz, la portada solo en el tema destacado, como etiqueta del
+  vinilo, y los temas como texto, con el crédito como único link.
 - **Home.** La fila de puntos en lugar del marquee; el contenido de Skills y
   del Stack; Skills como interacción principal, activada con Enter o Espacio;
   el subrayado de la skill activa con un token por tema; dejar afuera del
@@ -127,7 +138,8 @@ y que el cartel "En vivo" se prenda cuando estoy escuchando.
 ## Verificación contra la documentación y el código
 
 **Qué hizo la IA.** Contrastó cada API que usa el proyecto con la
-documentación oficial (Astro, Tailwind, Motion, Vercel, Last.fm, MDN). Cuando
+documentación oficial (Astro, Tailwind, Motion, Vercel, Last.fm, ListenBrainz,
+MDN). Cuando
 la documentación no alcanzaba, leyó el código instalado de la librería o hizo
 pedidos reales a la API. En cada tarea separó lo verificado en la
 documentación, lo verificado en el código y lo que no pudo verificar.
@@ -167,6 +179,14 @@ a la configuración de Astro, y la de `/` pasó a ser HTTP real.
   muestra en el ejemplo. Lo presentó como no verificado, junto con el riesgo
   de abrir un proxy a Last.fm, al evaluar el detalle por tema.
 
+- La documentación de ListenBrainz pide un `User-Agent` con contacto y no
+  más de un pedido por segundo, pero no avisa que el emparejamiento con
+  MusicBrainz puede equivocarse ni cuánto tardan las escuchas importadas. El
+  emparejamiento equivocado ("Drake – Sticky" como "Adam Drake – Up Sticks")
+  lo vi yo en una respuesta real; la demora la midió comparando las fechas
+  de cada escucha (de 2 a 4 horas). La licencia de las portadas la buscó en
+  Cover Art Archive: no son CC0, pertenecen a sus dueños.
+
 **Qué decidí yo.** El movimiento reducido igual que el comportamiento real
 del sitio anterior (solo el fade, sin desplazamiento), no como decía el
 comentario. La redirección real de `/`, aceptando que depende de un
@@ -186,12 +206,15 @@ del widget sin navegador, montó la isla real en jsdom, también instalado
 fuera del repositorio, con respuestas falsas del endpoint. Para medir el
 layout del About usó Chrome headless por el protocolo de DevTools, con un
 script fuera del repositorio que mide posiciones y saca capturas en varios
-anchos y en los dos temas.
+anchos y en los dos temas. En la migración a ListenBrainz, el reemplazo de
+`fetch` pasó a simular las respuestas de la nueva API, y el widget se probó
+de punta a punta en Chrome headless, en los dos idiomas.
 
-**Un límite puesto a propósito.** La IA no abre el archivo `.env`: la clave de
-Last.fm la cargo yo. Para probar, el servidor de desarrollo lee el archivo
-como lo haría en cualquier máquina, y el control que busca la clave en el
-build imprime solo nombres de archivo, nunca el valor.
+**Un límite puesto a propósito.** La IA no abre el archivo `.env`: las
+variables las cargo yo. Para probar, el servidor de desarrollo lee el archivo
+como lo haría en cualquier máquina, o recibe la variable al arrancar. Mientras
+el widget usó una clave secreta, el control que la buscaba en el build
+imprimía solo nombres de archivo, nunca el valor.
 
 **Qué revisé, adapté o descarté.** Fijé las versiones de las librerías en las
 del sitio publicado, después de que `npm install` trajera unas más nuevas.

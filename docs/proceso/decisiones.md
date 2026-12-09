@@ -686,21 +686,34 @@ la del CV, porque su destino no va a cambiar.
 
 ## Datos dinámicos
 
-### Last.fm como fuente dinámica
+### ListenBrainz como fuente dinámica
 
-**Contexto.** El portfolio consume una API externa.
+> Reemplaza a "Last.fm como fuente dinámica". El widget empezó con la API de
+> Last.fm (`user.getRecentTracks`) y una clave de servidor. Last.fm pasó a
+> exigir una suscripción paga para leer su API, el endpoint empezó a
+> responder su error 33, y por eso se migró.
 
-**Decisión.** Last.fm (`user.getRecentTracks`), a través de un endpoint propio
-renderizado a pedido, con caché en la CDN de Vercel. El navegador nunca llama a
-Last.fm directo.
+**Contexto.** El portfolio consume una API externa, y la que usaba dejó de
+estar disponible sin pagar.
 
-**Por qué.** La clave es simple y no vence, y queda del lado del servidor. Si
-la conexión de Last.fm con Spotify se corta, el widget muestra lo último
-escuchado en vez de romperse.
+**Decisión.** [ListenBrainz](https://listenbrainz.org)
+(`/1/user/{usuario}/listens` y `/1/user/{usuario}/playing-now`), a través de
+un endpoint propio renderizado a pedido, con caché en la CDN de Vercel. El
+navegador nunca llama a ListenBrainz directo. El endpoint conserva la forma de
+la respuesta y sus estados, así que el widget cambió poco.
+
+**Por qué.** La API permite leer escuchas públicas sin clave, así que no hay
+ningún secreto que guardar, y sus datos se publican bajo CC0. Se descartó
+pagar la suscripción: es un costo recurrente para un detalle del About, y el
+widget seguiría dependiendo de un proveedor que ya cambió las reglas una vez.
+
+**Límite.** Mientras las escuchas lleguen a ListenBrainz importadas y no
+directo desde el reproductor, llegan con horas de demora y sin tema en curso:
+el cartel "En vivo" queda apagado.
 
 ### Sitio estático con rutas a pedido solo donde hacen falta
 
-**Contexto.** El endpoint de Last.fm tiene que ejecutarse en cada pedido; las
+**Contexto.** El endpoint de música tiene que ejecutarse en cada pedido; las
 páginas no cambian entre deploys.
 
 **Decisión.** El adapter de Vercel con `output: 'static'`, el default. Solo
@@ -714,15 +727,15 @@ necesitan.
 
 ### Un estado explícito para cada respuesta del endpoint
 
-**Contexto.** Last.fm falla de varias maneras (perfil privado, usuario
-inexistente, clave suspendida, límite superado, caída, demora), y el widget
-tiene que mostrar algo distinto según el caso.
+**Contexto.** La API de música puede fallar de varias maneras (usuario
+inexistente, límite superado, caída, respuesta que no se entiende, demora), y
+el widget tiene que mostrar algo distinto según el caso.
 
 **Decisión.** El endpoint responde siempre JSON con un campo `state`, también
-en los errores, y el código HTTP de un intermediario: 502 si Last.fm rechazó
-el pedido, 503 si está caído o limitando, 504 si no respondió a tiempo, 403
-para el perfil privado y 500 solo si faltan las variables de entorno. El
-pedido a Last.fm se corta a los 5 segundos.
+en los errores, y el código HTTP de un intermediario: 502 si ListenBrainz
+rechazó el pedido o respondió algo que no se entiende, 503 si está caído o
+limitando, 504 si no respondió a tiempo y 500 solo si falta la variable de
+entorno. Cada pedido a ListenBrainz se corta a los 5 segundos.
 
 **Por qué.** El widget lee el estado y no tiene que interpretar códigos HTTP.
 Los códigos igual dicen la verdad para quien consulte el endpoint con `curl`
@@ -730,57 +743,110 @@ o lea los logs, y ningún error termina en un 500 sin explicación.
 
 ### Caché de 30 segundos solo para las respuestas correctas
 
-**Contexto.** Los términos de Last.fm piden cachear según los headers HTTP de
-su API, y su API no manda ninguno.
+**Contexto.** ListenBrainz responde con `Cache-Control: private`, sin una
+duración propia que respetar, y pide no hacer más de un pedido por segundo.
 
 **Decisión.** `Cache-Control: public, s-maxage=30, stale-while-revalidate=60`
 en la respuesta correcta; `no-store` en los errores.
 
-**Por qué.** Con cualquier cantidad de visitas, Last.fm recibe como mucho un
-pedido cada 30 segundos por región de la CDN, y lo que suena se sigue viendo
-casi en vivo. Un error no se guarda, para que el pedido siguiente vuelva a
-intentar.
+**Por qué.** Con cualquier cantidad de visitas, ListenBrainz recibe como mucho
+dos pedidos cada 30 segundos por región de la CDN, y lo que suena se sigue
+viendo casi en vivo. Un error no se guarda, para que el pedido siguiente
+vuelva a intentar.
 
-### Variables de entorno opcionales y chequeadas en el endpoint
+### Dos pedidos separados por un segundo, con un User-Agent propio
 
-**Contexto.** Astro valida las variables secretas cuando se importan: si una
+**Contexto.** La API no devuelve el tema en curso junto con las escuchas: son
+dos endpoints. Su documentación pide no hacer más de un pedido por segundo,
+informa los pedidos que quedan en los headers `X-RateLimit-*` y exige un
+`User-Agent` con el nombre de la aplicación y un contacto.
+
+**Decisión.**
+
+- Primero las escuchas y, **un segundo después**, el tema en curso.
+- Si el segundo pedido falla, la respuesta sale igual, con las escuchas y sin
+  "en vivo". Si después del primero `X-RateLimit-Remaining` es 0, el segundo
+  no se hace.
+- Un 429 responde `rate-limited`.
+- `User-Agent: Gotya/1.0 ( https://tiagocollado.vercel.app )`.
+
+**Por qué.** La lista es lo principal y el tema en curso, un extra: que el
+extra falle no puede dejar el widget en error. La espera solo se paga cuando
+la caché no tiene la respuesta, y con `stale-while-revalidate` casi nunca la
+ve una visita. El contacto del `User-Agent` es la URL del sitio, que es
+pública, y no un mail en un header.
+
+### Variable de entorno opcional y chequeada en el endpoint
+
+**Contexto.** Astro valida las variables de `astro:env` al importarlas: si una
 obligatoria falta, el módulo del endpoint falla al cargar y la respuesta es un
 500 genérico.
 
-**Decisión.** `LASTFM_API_KEY` (secreta) y `LASTFM_USERNAME` (pública de
-servidor) se declaran opcionales en `env.schema`, y el endpoint chequea que
-estén.
+**Decisión.** `LISTENBRAINZ_USERNAME` (pública de servidor) se declara
+opcional en `env.schema`, y el endpoint chequea que esté. El About la lee en
+el build para el link al perfil; sin ella, el link va a la home de
+ListenBrainz. Con Last.fm había además una clave secreta; ahora no hace falta.
 
-**Por qué.** Si faltan, el endpoint responde `not-configured` y el widget
+**Por qué.** Si falta, el endpoint responde `not-configured` y el widget
 muestra su mensaje de error, en vez de una falla sin explicación.
 
-### Sin portadas y con crédito de texto
+### Nombres de lo que registró el reproductor; portada solo si el emparejamiento coincide
 
-**Contexto.** Los términos de Last.fm excluyen las imágenes y el arte de los
-discos de lo que se puede usar (cláusula 5.1.8), y piden acreditar con un
-botón *"powered by AudioScrobbler"* (cláusula 2.7) que Last.fm ya no publica
-entre sus recursos.
+**Contexto.** Cada escucha trae lo que registró el reproductor
+(`track_metadata`) y un emparejamiento con MusicBrainz (`mbid_mapping`), que
+es de donde sale la portada. El emparejamiento a veces se equivoca: "Drake –
+Sticky" quedó emparejado con "Adam Drake – Up Sticks".
 
-**Decisión.** El endpoint no devuelve portadas. El disco del widget es un
-dibujo propio, con la G de la marca como etiqueta, no el arte de ningún
-disco. El crédito es un link de texto, "vía Last.fm" (antes "Datos de
-Last.fm"), que avisa a los lectores de pantalla que abre en otra pestaña, y
-el título del tema de arriba y cada fila enlazan a su página en Last.fm.
+**Decisión.** Título, artista y álbum salen siempre de `track_metadata`. La
+portada se usa solo si el título y el artista del emparejamiento coinciden
+con los registrados, sin contar mayúsculas, acentos, puntuación, invitados
+("feat.", "ft.", "with") ni el sufijo de remasterización. En el artista vale
+el primero del crédito o el crédito entero. La URL es la de Cover Art Archive,
+en su variante de 250 px.
 
-El crédito va **al final del widget**, debajo de la lista, alineado a la
-derecha, a 11 px y en `--ink-muted`. Antes estuvo arriba, en la fila del
-cartel "En vivo", que ahora queda solo.
+**Por qué.** Un falso negativo cuesta solo la portada; un falso positivo
+muestra la tapa de otro disco. Sobre mis últimas 50 escuchas, 45 pasan el
+chequeo, todas con portada. Quedan afuera el emparejamiento equivocado y las
+cuatro que no tienen emparejamiento o lo tienen vacío.
 
-**Por qué.** Cumple lo que los términos permiten con lo que Last.fm ofrece
-hoy. Además, una portada sería el único color fuerte del About y competiría
-con los covers de los proyectos. El crédito tiene que estar (lo piden los
-términos), pero apenas se tiene que ver: es una atribución, no contenido, y
-al final y en tono tenue se lee como el pie de una ficha. Es una decisión
-consciente contra el contraste: sobre la superficie de la card,
+### Portada como etiqueta del vinilo
+
+> Reemplaza a "Sin portadas y con crédito de texto", que dejaba el widget sin
+> portadas porque los términos de Last.fm las excluían y porque una portada
+> grande competiría en color con los covers de los proyectos.
+
+**Decisión.** Solo el tema destacado lleva portada, y va como etiqueta del
+vinilo: un círculo de la mitad del diámetro del disco, que gira con él y deja
+ver los surcos alrededor. Debajo queda la G, que se ve mientras la imagen
+carga y si falla. La imagen es decorativa (`alt` vacío, porque el título y el
+artista están en el texto) y se pide sin referrer.
+
+**Por qué.** Ahora sí, porque es chica (unos 33 px), gira con el disco y se
+lee como la etiqueta de un vinilo, no como una imagen más del About: no
+compite con las tapas de los proyectos. En la lista no va, para no pedir seis
+imágenes por visita. La G de fondo evita el hueco mientras Cover Art Archive
+responde, que tarda hasta unos segundos.
+
+### Los temas van como texto; el único link es el crédito
+
+**Contexto.** Antes, el título destacado y cada fila enlazaban a la página del
+tema. ListenBrainz también tiene una página por tema, pero depende del
+emparejamiento, que a veces se equivoca.
+
+**Decisión.** El título destacado y las filas van como texto, sin hover ni
+cursor de link, y sin los textos para lectores de pantalla que anunciaban el
+destino y la pestaña nueva. El único link es el crédito, "vía ListenBrainz",
+al perfil público; abre en otra pestaña y lo anuncia. Va al final del widget,
+alineado a la derecha, a 11 px y en `--ink-muted`.
+
+**Por qué.** Con link solo en los temas con un emparejamiento confiable,
+filas que se ven iguales se comportarían distinto (Similitud). Un link al
+perfil en cada fila repetiría el del crédito. El crédito dice de dónde salen
+los datos y apenas se tiene que ver: es una atribución, no contenido. Es una
+decisión consciente contra el contraste: sobre la superficie de la card,
 `--ink-muted` da 4,85:1 en tema claro pero 4,10:1 en oscuro, debajo del 4,5:1
-que pide WCAG para texto, y se prioriza que sea discreto. El link
-sigue siendo un link con su texto y su aviso para lectores de pantalla, así
-que la información está disponible.
+que pide WCAG para texto. El link sigue siendo un link con su texto y su
+aviso, así que la información está disponible.
 
 ### El widget es secundario en el About
 
@@ -836,7 +902,7 @@ siguiente).
 
 **Por qué.** Junta en un componente la API, sus estados (carga, error, vacío)
 y una interacción que cambia lo que se muestra. Los cinco temas salen del
-mismo pedido al endpoint, así que la interacción no suma pedidos a Last.fm.
+mismo pedido al endpoint, así que la interacción no suma pedidos a la API.
 
 ### El widget queda pasivo; la interacción significativa pasa al cambio de tema
 
@@ -852,9 +918,9 @@ ponía arriba, más grande, un título y un artista que estaban a la vista.
 **Decisión.** El widget queda pasivo, como detalle personal con datos en
 vivo y sus estados (carga, en vivo, último escuchado, vacío, privado, error).
 Arriba va siempre el tema que suena o, si no suena nada, el último. El
-título de arriba y cada fila de la lista son links a la página del tema en
-Last.fm, con el mismo hover y el mismo aviso de pestaña nueva para lectores
-de pantalla. Se sacan el listbox, el mini disco de la fila elegida y el
+título de arriba y cada fila de la lista son links a la página del tema,
+con el mismo hover y el mismo aviso de pestaña nueva para lectores de
+pantalla (después pasaron a texto: ver "Los temas van como texto"). Se sacan el listbox, el mini disco de la fila elegida y el
 estado de "tema elegido"; la fila del tema que suena conserva su
 ecualizador. La interacción significativa del sitio pasa al cambio de tema
 claro / oscuro, que se rediseña junto con la revisión de la identidad
@@ -871,8 +937,8 @@ mentiría.
 
 ### Sin detalle por tema
 
-**Contexto.** El plan incluía elegir un tema de la lista para ver su detalle
-con `track.getInfo` de Last.fm: cuántas veces lo escuché, sus etiquetas y su
+**Contexto.** El plan incluía elegir un tema de la lista para ver su detalle,
+pedido a la API de música: cuántas veces lo escuché, sus etiquetas y su
 duración.
 
 **Decisión.** No se hace. Reemplaza la parte de "elegir un tema para ver su
@@ -880,18 +946,13 @@ detalle" de la decisión anterior.
 
 **Por qué.**
 
-- **Sería un proxy abierto a Last.fm con mi clave.** El endpoint del detalle
-  tendría que recibir el artista y el tema desde el navegador, y cualquiera
-  podría pedirle combinaciones inventadas. Cada una es un pedido nuevo que la
-  caché no cubre.
-- **El límite de Last.fm es por IP**, y la IP es la de la función de Vercel.
-  Un abuso del detalle agotaría el límite también para el widget principal,
-  que dejaría de cargar para todos. Evitarlo exige comparar cada pedido contra
-  los temas recientes, que es otra llamada o una caché compartida.
-- **Lo que más interesa no está documentado.** La documentación de
-  `track.getInfo` dice que con el usuario devuelve sus escuchas y si marcó el
-  tema como favorito, pero no nombra esos campos ni los muestra en el ejemplo.
-  Además sumaría cuatro o cinco estados (cargando, no encontrado, datos a
+- **Sería un proxy abierto a la API.** El endpoint del detalle tendría que
+  recibir el artista y el tema desde el navegador, y cualquiera podría pedirle
+  combinaciones inventadas. Cada una es un pedido nuevo que la caché no cubre.
+- **El límite de la API es por cliente**, y el cliente es la función de
+  Vercel. Un abuso del detalle agotaría el límite también para el widget
+  principal, que dejaría de cargar para todos.
+- **Sumaría cuatro o cinco estados** (cargando, no encontrado, datos a
   medias, error) para un dato que no cambia lo que cuenta el widget.
 
 ### Pestañas con el patrón Tabs, no botones con `aria-pressed`
@@ -1015,7 +1076,7 @@ lista.
 **Decisión.** La tarjeta mide el alto de su contenido con un
 `ResizeObserver` y lo anima con una transición CSS de 0,6 s con la curva de
 la marca. La altura mínima se fue: el esqueleto de carga ya tiene las medidas
-del contenido, y vacío, privado y error muestran el disco con el
+del contenido, y vacío y error muestran el disco con el
 mensaje al lado. En el tocadiscos, el bloque de arriba mide siempre lo que
 el disco: el título se corta en dos líneas, con `text-wrap: balance` para
 que no quede una palabra sola en la segunda ("Another One / Bites the Dust",

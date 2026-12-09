@@ -324,15 +324,15 @@ Lo abierto está en "Abierto" de `docs/proceso/bitacora.md` y en "Limitaciones y
 
 ## 10. Stack y estructura
 
-**Astro 7 · JavaScript (`.astro`, `.js`, `.jsx`), sin TypeScript · React en islas · Tailwind v4 · Framer Motion · Lenis · i18n nativo de Astro · `astro:assets` · adapter `@astrojs/vercel` · Last.fm como fuente dinámica**
+**Astro 7 · JavaScript (`.astro`, `.js`, `.jsx`), sin TypeScript · React en islas · Tailwind v4 · Framer Motion · Lenis · i18n nativo de Astro · `astro:assets` · adapter `@astrojs/vercel` · ListenBrainz como fuente dinámica**
 
 Sale de la versión Next: `next-intl` (lo reemplazan los JSON + una `t()` propia), `next-themes` (lo reemplaza un script inline en el `<head>`), `next/image` (lo reemplaza `astro:assets`) y la OG generada con satori (la reemplaza un PNG estático).
 
 ```
 astro.config.mjs                # site · adapter de Vercel · trailingSlash
                                 # 'always' · redirects (/tiago-collado-cv.pdf →
-                                # CV en Drive, 307) · env.schema (LASTFM_API_KEY
-                                # server secret, LASTFM_USERNAME server public)
+                                # CV en Drive, 307) · env.schema
+                                # (LISTENBRAINZ_USERNAME server public)
                                 # · i18n (defaultLocale "en",
                                 # prefixDefaultLocale: true,
                                 # redirectToDefaultLocale: false) · fuentes ·
@@ -343,8 +343,8 @@ astro.config.mjs                # site · adapter de Vercel · trailingSlash
                                 # rutas del deploy solo desde astro.config.mjs
 tsconfig.json                   # preset "base" de Astro (sin modo estricto:
                                 # el proyecto es JavaScript)
-.env.example                    # LASTFM_API_KEY= y LASTFM_USERNAME= (sin
-                                # valor; .env no se versiona)
+.env.example                    # LISTENBRAINZ_USERNAME= (sin valor; .env
+                                # no se versiona)
 public/                         # se sirve tal cual, sin optimizar (§11)
 ├── favicon.svg                 # la "G" de Gotya
 ├── og-image.png                # OG estática de la G, 1200x630
@@ -364,8 +364,8 @@ src/
 │   ├── llms.txt.js             # /llms.txt estático (prerender = true), armado
 │   │                           # desde publishedProjects y los JSON
 │   └── api/
-│       └── now-playing.json.js # prerender = false · pide a Last.fm con caché
-│                               # en la CDN de Vercel
+│       └── now-playing.json.js # prerender = false · pide a ListenBrainz con
+│                               # caché en la CDN de Vercel
 ├── components/
 │   ├── HomePage.astro          # la home, compartida por /en y /es
 │   ├── case-study/             # CaseStudyPage · Header · MetaBar · Section ·
@@ -440,7 +440,7 @@ src/
 ## 12. Workflow y comunicación
 
 - **Dev**: `npm run dev` (localhost:4321) · **Build**: `npm run build`.
-- **Revisar el build**: no hay script `preview`: el adapter de Vercel no soporta `astro preview`. Lo verificado es servir la carpeta `.vercel/output/static` con un servidor estático (se probó con uno mínimo de Node que sirve el `index.html` de cada carpeta). Así se ven las páginas y las imágenes optimizadas, pero no corren las rutas a pedido (`/` y el endpoint de Last.fm) ni las redirecciones del deploy (el CV, la barra final). `/` se prueba con `npm run dev`; el resto, en Vercel.
+- **Revisar el build**: no hay script `preview`: el adapter de Vercel no soporta `astro preview`. Lo verificado es servir la carpeta `.vercel/output/static` con un servidor estático (se probó con uno mínimo de Node que sirve el `index.html` de cada carpeta). Así se ven las páginas y las imágenes optimizadas, pero no corren las rutas a pedido (`/` y el endpoint de música) ni las redirecciones del deploy (el CV, la barra final). `/` se prueba con `npm run dev`; el resto, en Vercel.
 - **Deploy**: Vercel. Producción (`tiagocollado`) construye desde este repo.
 - **Proyecto nuevo**: entry en `src/data/projects.js` + bloque `case_study_{slug}` en **ambos** JSON.
 - **Todo lo que se versiona es público**: README, `docs/`, comentarios y mensajes de commit se escriben con tono profesional, sin charla interna.
