@@ -634,13 +634,16 @@ se declaraban como versiones de la misma página.
 salvo la API. Un `/llms.txt` generado en el build desde los casos
 publicados, con los canales de contacto que ya muestra el sitio: LinkedIn,
 GitHub, el CV con la ruta del sitio y el mail. WhatsApp queda afuera porque es
-un número de teléfono.
+un número de teléfono. `/llm.txt` redirige con 308 a `/llms.txt`, desde los
+`redirects` de `astro.config.mjs`.
 
 **Por qué.** El filtro por idioma evita que entren al sitemap rutas que
 redirigen o no son páginas. Generar `llms.txt` desde los datos lo mantiene
 sincronizado sin tocarlo a mano. Es una convención propuesta
 ([llmstxt.org](https://llmstxt.org)), no un estándar, y no cuesta nada
-sumarla.
+sumarla. `llm.txt` es una variante frecuente del nombre: con la redirección
+responde sin un segundo archivo que mantener. Es permanente, a diferencia de
+la del CV, porque su destino no va a cambiar.
 
 ---
 

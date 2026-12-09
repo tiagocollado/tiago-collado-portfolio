@@ -195,6 +195,7 @@ Spotify ──► Last.fm ──► /api/now-playing.json ──► NowPlaying (
 - **`/llms.txt`**: resumen del sitio para modelos de lenguaje, generado en el
   build desde los casos publicados ([`llms.txt.js`](src/pages/llms.txt.js)).
   Sigue [llmstxt.org](https://llmstxt.org), una convención propuesta.
+- **`/llm.txt`**: redirige con 308 a `/llms.txt`, sin un segundo archivo.
 
 ## Proceso
 

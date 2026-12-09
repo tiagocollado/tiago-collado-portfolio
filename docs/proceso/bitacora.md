@@ -340,7 +340,8 @@ caché funciona es el `HIT` del segundo pedido, no el header que llega.
   `/es/`, que deja afuera `/`, la API y la redirección del CV; un
   `robots.txt` que permite el rastreo salvo en la API y apunta al sitemap; y
   un `/llms.txt` que se arma en el build desde los casos publicados. En
-  producción, las tres rutas responden 200 sin barra final.
+  producción, las tres rutas responden 200 sin barra final. `/llm.txt`
+  redirige con 308 a `/llms.txt`.
 - **El corte entre el hero y Proyectos.** Salió el marquee de servicios, con
   sus textos. En su lugar va una fila de puntos al pie del hero: la grilla
   condensada en una línea, en CSS, que queda visible cuando la grilla se
@@ -417,7 +418,8 @@ En cada etapa, antes de commitear:
 - En producción, con `curl -I`: `/` da 307 a `/en/` con
   `Accept-Language: en-US` y a `/es/` con `es-AR`, con `fr` o sin header,
   siempre con `Vary: Accept-Language`; `/en` y las páginas de caso sin barra
-  dan 308 a su versión con barra, `/tiago-collado-cv.pdf` da 307 al CV, una
+  dan 308 a su versión con barra, `/tiago-collado-cv.pdf` da 307 al CV,
+  `/llm.txt` da 308 a `/llms.txt`, una
   URL inexistente da 404 y el endpoint responde con `X-Vercel-Cache: HIT` en
   el segundo pedido. Las pruebas de `/` se repiten después de actualizar
   Astro o el adapter de Vercel.

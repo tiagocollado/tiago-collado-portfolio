@@ -23,16 +23,24 @@ export default defineConfig({
   // de rutas del deploy, que redirige /en a /en/ con un 308.
   trailingSlash: 'always',
 
-  // Redirección HTTP real: el adapter la escribe en la configuración de
-  // rutas de Vercel. Es temporal (307): un 301 o un 308 quedan guardados en
-  // el navegador y después no se pueden cambiar. La de "/" no está acá porque
-  // depende del idioma del navegador: la hace src/pages/index.astro.
+  // Redirecciones HTTP reales: el adapter las escribe en la configuración de
+  // rutas de Vercel. Un 301 o un 308 queda guardado en el navegador y después
+  // no se puede cambiar, así que solo es permanente la que no va a cambiar
+  // nunca. La de "/" no está acá porque depende del idioma del navegador: la
+  // hace src/pages/index.astro.
   redirects: {
-    // El CV vive en Google Drive y no entra al repo.
+    // El CV vive en Google Drive y no entra al repo. Temporal: el destino
+    // puede cambiar.
     '/tiago-collado-cv.pdf': {
       status: 307,
       destination:
         'https://drive.google.com/file/d/19FWiqwOhMsQw0O8YDWqDSPAlvMvX5DOo/view?usp=sharing',
+    },
+    // "llm.txt" es una variante frecuente del nombre de la convención. El
+    // archivo es uno solo, /llms.txt, generado por src/pages/llms.txt.js.
+    '/llm.txt': {
+      status: 308,
+      destination: '/llms.txt',
     },
   },
 
