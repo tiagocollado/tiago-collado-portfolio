@@ -27,6 +27,8 @@ const skillItems = skills.map((skill, index) => ({
 {/* La primera skill sale abierta desde el HTML, así no hay salto al cargar.
     Sin JavaScript, el <noscript> del final abre todos los paneles. */}
 <section
+  id="skills"
+  data-scroll-anchor
   aria-labelledby="skills-heading"
   class="pt-16 md:pt-20 lg:pt-28 pb-8 md:pb-10 lg:pb-12 px-6 md:px-10 lg:px-16 xl:px-24 2xl:px-32"
   data-skills

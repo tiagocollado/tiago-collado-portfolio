@@ -74,6 +74,25 @@ const ogImageUrl = new URL('/og-image.png', Astro.site).href;
       })();
     </script>
 
+    {/* Si se llegó desde el selector de idioma (src/scripts/languageScroll.js,
+        misma clave y mismo atributo), <main> se oculta hasta que el módulo lo
+        lleve a la misma parte de la página: un módulo corre después de pintar
+        y se vería el salto desde arriba. Si el módulo no corre, la página se
+        muestra igual a los 1,5 s, arriba. */}
+    <script is:inline>
+      (function () {
+        try {
+          var saved = JSON.parse(sessionStorage.getItem('language-scroll') || 'null');
+          if (!saved || saved.path !== location.pathname) return;
+          var root = document.documentElement;
+          root.setAttribute('data-restoring-scroll', '');
+          setTimeout(function () {
+            root.removeAttribute('data-restoring-scroll');
+          }, 1500);
+        } catch (error) {}
+      })();
+    </script>
+
     {/* Sin JavaScript, los bloques con data-reveal quedarían en opacidad 0.
         is:inline deja el <style> adentro del <noscript>. */}
     <noscript>
@@ -130,6 +149,7 @@ const ogImageUrl = new URL('/og-image.png', Astro.site).href;
 
     <script>
       import '../scripts/smoothScroll.js';
+      import '../scripts/languageScroll.js';
     </script>
   </body>
 </html>

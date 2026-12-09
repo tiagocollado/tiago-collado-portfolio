@@ -95,6 +95,13 @@
     transition: background-color 0.3s ease, color 0.3s ease;
   }
 
+  /* Mientras languageScroll.js posiciona la página que llegó del selector de
+     idioma. Opacidad y no visibility: un hijo con visibility: visible se
+     vería igual. El navbar queda a la vista. */
+  html[data-restoring-scroll] main {
+    opacity: 0;
+  }
+
   body::before {
     content: '';
     position: fixed;

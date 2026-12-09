@@ -1,10 +1,12 @@
 ---
-const { label } = Astro.props;
+const { label, id } = Astro.props;
 ---
 
 {/* El label es un <h2> aunque se vea chico: con un <p>, el outline del caso
     quedaba h1 → h3. */}
 <section
+  id={id}
+  data-scroll-anchor
   class="relative"
   data-reveal-trigger
   data-reveal-margin="-15% 0px"

@@ -58,6 +58,7 @@ export default function Contact({ texts }) {
     <MotionConfig reducedMotion="user">
       <motion.section
         id="contact"
+        data-scroll-anchor
         aria-labelledby="contact-heading"
         className="pt-20 md:pt-24 lg:pt-28 px-6 md:px-10 lg:px-16 xl:px-24 2xl:px-32"
         initial="hidden"

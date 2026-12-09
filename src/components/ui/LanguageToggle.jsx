@@ -2,6 +2,8 @@
  * Links comunes y no botones: cada uno lleva a la misma página en el otro
  * idioma, sin JavaScript. `lang` en cada link hace que el lector de pantalla
  * pronuncie "Español" en castellano aunque la página esté en inglés.
+ * data-language-link: con JavaScript, src/scripts/languageScroll.js guarda la
+ * parte de la página en la que se estaba para abrir ahí el otro idioma.
  */
 export default function LanguageToggle({ links, groupLabel }) {
   return (
@@ -22,6 +24,7 @@ export default function LanguageToggle({ links, groupLabel }) {
           lang={link.code}
           aria-current={link.current ? 'page' : undefined}
           aria-label={link.label}
+          data-language-link
           className="px-3 py-1 rounded-full text-xs font-bold tracking-widest uppercase transition-all duration-300"
           style={{
             backgroundColor: link.current ? 'var(--ink-primary)' : 'transparent',
