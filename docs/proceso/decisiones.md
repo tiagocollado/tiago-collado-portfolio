@@ -166,6 +166,43 @@ idioma ("English", "Español").
 página. Nombrar cada idioma en su idioma es la recomendación del W3C para los
 selectores: quien busca el suyo lo reconoce aunque no entienda la página.
 
+### El otro idioma abre en la misma parte de la página
+
+**Contexto.** Cada idioma es una página completa, así que al cambiar de
+idioma la otra página abría arriba de todo. Los textos miden distinto en cada
+idioma: una posición en píxeles cae en otro lugar.
+
+**Decisión.** Al hacer click en el selector,
+`src/scripts/languageScroll.js` guarda en `sessionStorage` la ruta de
+destino, el `id` de la sección en la que se está y cuánto se bajó dentro de
+ella, en proporción a su alto. La página de destino lleva el scroll ahí sin
+animación y borra el valor. Las secciones candidatas son los elementos con
+`id` y `data-scroll-anchor`: los bloques del home y, en los casos, cada
+sección y cada tira de imágenes por separado. Mientras se posiciona, `<main>`
+queda en opacidad 0 desde un script inline del `<head>`, con un tope de
+1,5 s.
+
+**Por qué.**
+
+- La proporción dentro de la sección absorbe la diferencia de largo de los
+  textos. En las tiras de imágenes, que miden lo mismo en los dos idiomas, la
+  posición es exacta.
+- Solo los `id` marcados: también hay `id` en headings chicos, en los paneles
+  ocultos de Skills y en un gradiente SVG, que no sirven de referencia.
+  Skills, Stack y los bloques de los casos no tenían `id` y se les sumó uno.
+- La posición se mide con `offsetTop` y no con `getBoundingClientRect`: las
+  entradas animadas arrancan desplazadas con `transform`.
+- Un módulo corre después del primer pintado: sin ocultar `<main>` se vería
+  la página arriba y después el salto. El navbar queda a la vista. El tope
+  evita una página vacía si el módulo no carga, y si el módulo llega después
+  del tope no mueve nada.
+- `sessionStorage` y no un parámetro en la URL: no cambia los links ni el
+  historial, y es de la pestaña. Un ctrl+click abre otra pestaña y no guarda
+  nada.
+- Con Lenis montado, el scroll pasa por `lenis.scrollTo` con
+  `immediate: true`: un `window.scrollTo` por fuera le dejaría una posición
+  vieja, y el próximo giro de la rueda saltaría desde ahí.
+
 ---
 
 ## Textos y metadata

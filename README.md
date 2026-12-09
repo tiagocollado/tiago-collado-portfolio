@@ -99,6 +99,16 @@ disponible.
   Las islas reciben solo los textos ya traducidos.
 - **Selector de idioma.** Links a la misma página en el otro idioma, con
   `hreflang`, `lang` y `aria-current`. Funcionan sin JavaScript.
+- **Misma parte de la página en el otro idioma.** Al hacer click en el
+  selector, [`languageScroll.js`](src/scripts/languageScroll.js) guarda en
+  `sessionStorage` la sección en la que se está (un elemento con `id` y
+  `data-scroll-anchor`) y cuánto se bajó dentro de ella, en proporción a su
+  alto: los textos miden distinto en cada idioma. La otra página va ahí sin
+  animación, también con Lenis, y borra el valor. Mientras se posiciona, un
+  script inline del `<head>` oculta `<main>` para que no se vea el salto
+  desde arriba; si el módulo no corre, la página se muestra a los 1,5 s,
+  arriba. Sin nada guardado o si la sección no existe, abre arriba. Sin
+  JavaScript, el selector es un link común.
 
 ## Navegación
 

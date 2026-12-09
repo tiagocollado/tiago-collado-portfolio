@@ -145,6 +145,12 @@ En mobile se ven completas y quietas (sin crop ni parallax); el recorte y el par
 
 **i18n**: paridad total ES/EN en `es.json` y `en.json`. **Regla**: toda key nueva va en los dos archivos.
 
+**Cambio de idioma en la misma parte de la página**: al hacer click en el selector, `src/scripts/languageScroll.js` guarda en `sessionStorage` la ruta de destino, la sección visible (el elemento con `id` y `data-scroll-anchor` que empieza más cerca por arriba del borde de la ventana) y cuánto se bajó dentro de ella, en proporción a su alto. La página del otro idioma va ahí sin animación (con Lenis, `lenis.scrollTo` con `immediate: true`) y borra el valor. Mientras se posiciona, un script inline del `<head>` de `BaseLayout.astro` oculta `<main>`, con un tope de 1,5 s. Sin nada guardado o si la sección no existe, la página abre arriba; sin JavaScript, el selector es un link común.
+
+> ⚠️ **Toda sección nueva lleva `id` y `data-scroll-anchor`**, o el cambio de idioma no la reconoce: cae en la sección anterior con una proporción mayor a 1, sin ningún error. `CaseStudySection` y `CaseStudyImageRun` reciben el `id` por prop. Los `id` actuales, en orden de página:
+> - **Home**: `top` (Hero) · `projects` · `about` · `skills` · `stack` · `contact`
+> - **Caso de estudio**: `overview` · `images-hero` · `intro` · `details` · `images-intro` · `challenge` · `images-challenge` · `decisions` · `images-decisions` · `delivered` · `images-delivered` · `closing` · `images-end` · `next-project`. Las `images-{slot}` solo existen si el caso tiene imágenes en ese slot.
+
 **Accesibilidad** (auditado sobre el HTML generado, no sobre el código):
 - Un solo `<main>`, `<nav>`, `<header>` y `<footer>` por página · `lang` correcto por locale · **cero imágenes sin `alt`** · `aria-label` en todos los controles de solo ícono.
 

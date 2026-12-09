@@ -68,7 +68,9 @@ fallaban hasta normalizarlos.
 los estilos globales; las tres fuentes con la API de fuentes de Astro; el
 layout con metadata y Open Graph; el tema claro y oscuro; las rutas `/en` y
 `/es` con el i18n nativo de Astro y una función `t()` que lee los
-diccionarios.
+diccionarios. Al cambiar de idioma, la otra página abre en la misma sección y
+a la misma proporción dentro de ella, en la home y en los casos; sin
+JavaScript, el selector es un link común y la página abre arriba.
 
 **Qué costó.**
 
@@ -84,6 +86,17 @@ diccionarios.
   devuelve `undefined`. Una función propia compara solo el idioma, y `/` pasó
   a renderizarse a pedido para responder un 307 con
   `Vary: Accept-Language`.
+- **La posición al cambiar de idioma.** Los píxeles no coinciden entre
+  idiomas: a 1440 px, el mismo punto de un caso cae entre 45 y 77 px más
+  arriba en inglés que en castellano. Por eso se guarda la sección y la
+  proporción, no el `scrollY`. Skills, Stack y los bloques del caso no tenían
+  `id`; en el caso, el único era el contenedor de toda la página, y una
+  proporción sobre la página entera junta el error de todos los textos de
+  arriba. Ahora cada sección y cada tira de imágenes tiene el suyo.
+- **El salto al cambiar de idioma.** Un módulo corre después del primer
+  pintado, así que se vería la página arriba y después el salto. `<main>`
+  queda oculto hasta que se posiciona: medido cuadro por cuadro, entre 2 y 4
+  cuadros, y el primero visible ya está en la posición final.
 - **El tema sin parpadeo.** Para que quien ya visitó el sitio conserve su
   elección, el script replica lo que hacía `next-themes` (leído en su código):
   misma clave en `localStorage`, la clase en `<html>` y `color-scheme`. Va
@@ -429,6 +442,14 @@ En cada etapa, antes de commitear:
   lo que depende de la cascada se revisa además en el CSS del build, y el
   layout (por ejemplo, que el widget no supere al texto del About) se mide
   en Chrome headless.
+- El cambio de idioma, en Chrome headless manejado por DevTools Protocol, con
+  click real en el selector: desde Skills, Stack y la mitad de Proyectos en
+  la home y desde la mitad de un caso, en ida y vuelta, a 375 y 1440 px, con
+  y sin movimiento reducido. La sección y la proporción tienen que coincidir,
+  el primer cuadro con `<main>` visible tiene que estar en la posición final
+  y la clave de `sessionStorage` tiene que quedar borrada. Además: una
+  sección que no existe, nada guardado, ctrl+click, sin JavaScript y con el
+  módulo bloqueado.
 - Las imágenes de un caso nuevo, antes de cablearlas: leídas al 100% (el texto
   de las pantallas tiene que ser real), con el borde medido contra los dos
   fondos y el contenido fuera de la zona que recorta el parallax. El copy, con
