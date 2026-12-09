@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 
 /*
- * Lo que estoy escuchando, con datos de Last.fm, como un tocadiscos. Pide los
- * datos al endpoint propio, que es el que tiene la clave. El disco gira
- * siempre; si de verdad suena algo lo dice el cartel "En vivo".
+ * Lo que estoy escuchando, con datos de ListenBrainz, como un tocadiscos. Pide
+ * los datos al endpoint propio, nunca a ListenBrainz directo. El disco gira
+ * siempre; si de verdad suena algo lo dice el cartel "En vivo". Los temas van
+ * como texto: el único link es el crédito, al perfil público.
  */
 
 const ENDPOINT = '/api/now-playing.json';
@@ -17,8 +18,9 @@ const TRACKS_IN_LIST = 5;
 
 const LIST_LABEL_ID = 'now-playing-list-label';
 
-// 44 px con el dedo y 28 px con mouse (WCAG 2.5.8 pide 24). Lo decide el
-// puntero y no el ancho: una tablet en horizontal es ancha y se usa con el dedo.
+// 44 px con el dedo y 28 px con mouse. En escritorio el widget va en posición
+// absoluta junto al texto del About y se midió con este alto: si cambia, hay
+// que volver a medir que entre.
 const ROW_HEIGHT = 'h-11 pointer-fine:h-7';
 
 // El endpoint siempre manda JSON con `state`, también en los errores, así que
@@ -28,11 +30,10 @@ function viewFromResponse(body) {
     return { status: 'ok', tracks: body.tracks.slice(0, TRACKS_IN_LIST) };
   }
   if (body?.state === 'empty') return { status: 'empty' };
-  if (body?.state === 'private') return { status: 'private' };
   return { status: 'error' };
 }
 
-export default function NowPlaying({ texts }) {
+export default function NowPlaying({ texts, profileUrl }) {
   const [view, setView] = useState({ status: 'loading' });
   const [contentRef, contentHeight] = useElementHeight();
 
@@ -90,21 +91,19 @@ export default function NowPlaying({ texts }) {
 
             {view.status === 'ok' && (
               <>
-                <Turntable track={featured} texts={texts} />
+                <Turntable track={featured} />
                 {view.tracks.length > 1 && <Tracklist tracks={view.tracks} texts={texts} />}
               </>
             )}
 
             {view.status === 'empty' && <EmptyTurntable message={texts.empty} />}
-            {view.status === 'private' && <EmptyTurntable message={texts.private} />}
             {view.status === 'error' && <EmptyTurntable message={texts.error} />}
           </div>
 
-          {/* Los términos de la API de Last.fm piden este link en todos los
-              estados. */}
+          {/* El crédito va en todos los estados, también en los de error. */}
           <div className="flex justify-end mt-2">
             <a
-              href="https://www.last.fm"
+              href={profileUrl}
               target="_blank"
               rel="noopener noreferrer"
               data-cursor="link"
@@ -141,33 +140,21 @@ function LiveSign({ isLive, texts }) {
   );
 }
 
-const TRACK_LINK_HOVER =
-  'transition-[color,text-decoration-color,text-underline-offset] duration-300 ease-expo-out hover:text-accent hover:decoration-accent hover:underline-offset-8';
-
 // El título se corta en dos líneas balanceadas para que el bloque mida lo
 // mismo que el disco.
-function Turntable({ track, texts }) {
+function Turntable({ track }) {
   const byline = track.album ? `${track.artist} — ${track.album}` : track.artist;
 
   return (
     <div className="flex items-center gap-4">
-      <Vinyl />
+      <Vinyl coverUrl={track.coverUrl} />
 
       {/* key: si un refresco trae otro tema, el bloque se vuelve a montar y
           entra con un fade. */}
-      <div key={`${track.url}-${track.playedAt}`} className="min-w-0 motion-safe:animate-fade-in">
-        <a
-          href={track.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          data-cursor="link"
-          className={`line-clamp-2 text-balance font-display text-base leading-tight text-(--ink-primary) underline decoration-(--border-strong) underline-offset-4 ${TRACK_LINK_HOVER}`}
-        >
+      <div key={`${track.title}-${track.artist}-${track.playedAt}`} className="min-w-0 motion-safe:animate-fade-in">
+        <p className="line-clamp-2 text-balance font-display text-base leading-tight text-(--ink-primary)">
           {track.title}
-          {/* select-none: el texto sr-only es seleccionable y aparecería al
-              copiar el título. */}
-          <span className="sr-only select-none"> {texts.trackLink} {texts.opensNewTab}</span>
-        </a>
+        </p>
 
         {byline && <p className="mt-1 truncate text-xs leading-relaxed text-(--ink-secondary)">{byline}</p>}
       </div>
@@ -188,14 +175,7 @@ function Tracklist({ tracks, texts }) {
 
       <ol aria-labelledby={LIST_LABEL_ID} className="mt-1">
         {tracks.map((track, index) => (
-          <li key={`${index}-${track.url}`}>
-            <a
-              href={track.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-cursor="link"
-              className={`group flex items-center gap-3 ${ROW_HEIGHT} -mx-2 px-2 rounded-lg text-xs`}
-            >
+          <li key={`${index}-${track.title}`} className={`flex items-center gap-3 ${ROW_HEIGHT} text-xs`}>
               <span aria-hidden="true" className="flex items-center w-5 shrink-0">
                 {track.isNowPlaying ? (
                   <Equalizer />
@@ -210,7 +190,7 @@ function Tracklist({ tracks, texts }) {
                   línea oculta (alto de una línea + overflow-hidden), así nunca
                   queda un "·" suelto. */}
               <span className="flex flex-1 flex-wrap h-4 min-w-0 overflow-hidden">
-                <span className="max-w-full truncate text-(--ink-primary) underline decoration-transparent underline-offset-4 transition-[color,text-decoration-color,text-underline-offset] duration-300 ease-expo-out group-hover:text-accent group-hover:decoration-accent group-hover:underline-offset-8">
+                <span className="max-w-full truncate text-(--ink-primary)">
                   {track.title}
                 </span>
                 {track.artist && (
@@ -224,8 +204,6 @@ function Tracklist({ tracks, texts }) {
               </span>
 
               {track.isNowPlaying && <span className="sr-only">{texts.statusPlaying}</span>}
-              <span className="sr-only select-none"> {texts.trackLink} {texts.opensNewTab}</span>
-            </a>
           </li>
         ))}
       </ol>
@@ -237,17 +215,18 @@ function Tracklist({ tracks, texts }) {
  * Mismos colores en los dos temas, como una imagen. El borde separa el disco
  * de la card en tema oscuro, donde los dos negros casi coinciden. motion-safe
  * evita que la regla global de movimiento reducido haga parpadear la
- * animación infinita. El reflejo va en una capa aparte que no gira.
+ * animación infinita. El reflejo va en una capa aparte que no gira. Con
+ * portada, la tapa del disco pasa a ser la etiqueta y gira con él.
  */
 const RECORD_COLOR = '#111110';
 const LABEL_COLOR = '#EDE2CD';
 const GROOVE_COLOR = '#F0EDE8';
 const GROOVE_RADII = [44, 39, 34, 29];
 
-function Vinyl() {
+function Vinyl({ coverUrl = null }) {
   return (
     <div aria-hidden="true" className="relative size-16 shrink-0">
-      <div className="size-full motion-safe:animate-spin-record">
+      <div className="relative size-full motion-safe:animate-spin-record">
         <svg viewBox="0 0 100 100" className="size-full">
           <circle cx="50" cy="50" r="49.25" fill={RECORD_COLOR} strokeWidth="1.5" className="stroke-(--ink-subtle)" />
           {GROOVE_RADII.map((radius) => (
@@ -265,6 +244,8 @@ function Vinyl() {
           <circle cx="50" cy="50" r="18" fill={LABEL_COLOR} />
           <image href="/favicon.svg" x="39" y="39" width="22" height="22" />
         </svg>
+        {/* key: con otra portada, el estado de carga vuelve a empezar. */}
+        {coverUrl && <CoverLabel key={coverUrl} src={coverUrl} />}
       </div>
 
       <svg viewBox="0 0 100 100" className="absolute inset-0 size-full pointer-events-none">
@@ -278,6 +259,32 @@ function Vinyl() {
         <circle cx="50" cy="50" r="48.5" fill="url(#now-playing-sheen)" />
       </svg>
     </div>
+  );
+}
+
+/*
+ * La tapa del disco como etiqueta del vinilo: 52% del diámetro, así los surcos
+ * siguen viéndose alrededor. Debajo queda la G, que se ve mientras la imagen
+ * carga (Cover Art Archive tarda hasta unos segundos) y si la imagen falla.
+ * Es decorativa (alt vacío): el título y el artista ya están en el texto.
+ * no-referrer: Cover Art Archive no necesita saber desde qué página se pide.
+ */
+function CoverLabel({ src }) {
+  const [status, setStatus] = useState('loading');
+  if (status === 'failed') return null;
+
+  return (
+    <img
+      src={src}
+      alt=""
+      decoding="async"
+      referrerPolicy="no-referrer"
+      onLoad={() => setStatus('loaded')}
+      onError={() => setStatus('failed')}
+      className={`absolute left-[24%] top-[24%] size-[52%] rounded-full object-cover transition-opacity duration-600 ease-expo-out ${
+        status === 'loaded' ? 'opacity-100' : 'opacity-0'
+      }`}
+    />
   );
 }
 

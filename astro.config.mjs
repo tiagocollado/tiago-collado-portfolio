@@ -44,18 +44,14 @@ export default defineConfig({
     },
   },
 
-  // Variables de entorno validadas por Astro (astro:env). Las dos son de
-  // servidor: solo las lee el endpoint, nunca llegan al navegador.
+  // Variables de entorno validadas por Astro (astro:env).
   env: {
     schema: {
-      // Secreta: Astro no la escribe en el código generado; se lee del
-      // entorno cuando el endpoint se ejecuta. Es opcional para que, si
-      // falta, el endpoint responda un estado claro en vez de romper al
-      // importar el módulo (Astro valida las secretas al importarlas).
-      LASTFM_API_KEY: envField.string({ context: 'server', access: 'secret', optional: true }),
-      // Pública de servidor: el usuario de Last.fm no es un secreto (su
-      // perfil es público), pero tampoco hace falta mandarlo al navegador.
-      LASTFM_USERNAME: envField.string({ context: 'server', access: 'public', optional: true }),
+      // El usuario de ListenBrainz cuyas escuchas muestra el widget de música.
+      // Pública de servidor: no es un secreto (el perfil es público), pero
+      // solo la leen el endpoint y el About en el build. Es opcional para
+      // que, si falta, el endpoint responda `not-configured` en vez de romper.
+      LISTENBRAINZ_USERNAME: envField.string({ context: 'server', access: 'public', optional: true }),
     },
   },
 

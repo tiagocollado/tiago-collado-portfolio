@@ -1,4 +1,5 @@
 ---
+import { LISTENBRAINZ_USERNAME } from 'astro:env/server';
 import NowPlaying from './NowPlaying.jsx';
 import { createTranslator } from '../../i18n/translate.js';
 
@@ -11,12 +12,17 @@ const nowPlayingTexts = {
   statusPlaying: t('now_playing.status_playing'),
   loading: t('now_playing.loading'),
   empty: t('now_playing.empty'),
-  private: t('now_playing.private'),
   error: t('now_playing.error'),
   credit: t('now_playing.credit'),
-  trackLink: t('now_playing.track_link'),
   opensNewTab: t('a11y.opens_new_tab'),
 };
+
+// El crédito lleva al perfil público. La página es estática, así que el
+// usuario se lee en el build; sin él, el crédito lleva a la home de ListenBrainz.
+const LISTENBRAINZ_SITE = 'https://listenbrainz.org/';
+const listenBrainzProfileUrl = LISTENBRAINZ_USERNAME
+  ? `${LISTENBRAINZ_SITE}user/${encodeURIComponent(LISTENBRAINZ_USERNAME)}/`
+  : LISTENBRAINZ_SITE;
 
 // En "el diseño" y "al negocio", un salto de línea dejaría el artículo solo
 // al final del renglón. Escapado porque el carácter literal no se distingue
@@ -105,7 +111,7 @@ const NO_BREAK_SPACE = '\u00a0';
         data-reveal
         style="--reveal-y: 24px; --reveal-duration: 0.7s; --reveal-delay: 0.2s;"
       >
-        <NowPlaying client:visible texts={nowPlayingTexts} />
+        <NowPlaying client:visible texts={nowPlayingTexts} profileUrl={listenBrainzProfileUrl} />
       </div>
     </div>
   </div>
