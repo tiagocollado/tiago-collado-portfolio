@@ -270,9 +270,12 @@ temas pasaron a texto: el único link es el crédito, al perfil público.
   escuchas son dos endpoints, y la documentación pide no pasar de un pedido
   por segundo y mandar un `User-Agent` con un contacto. El endpoint espera un
   segundo entre los dos y, si el segundo falla, responde igual sin "en vivo".
-- **Escuchas que llegan tarde.** Comparando cuándo sonó cada tema con cuándo
-  entró a ListenBrainz, las escuchas importadas llegan entre 2 y 4 horas
-  después, y sin tema en curso.
+- **Escuchas que llegaban tarde.** Al principio las escuchas llegaban a
+  ListenBrainz importadas: comparando cuándo sonó cada tema con cuándo entró,
+  tardaban entre 2 y 4 horas, y sin tema en curso, así que "En vivo" no se
+  prendía. Se resolvió conectando Spotify directo a ListenBrainz. El tema en
+  curso llega sin emparejamiento con MusicBrainz, así que no trae portada
+  hasta que queda registrado como escucha.
 - **Una portada que tarda.** Cover Art Archive redirige a Internet Archive, y
   la imagen tardó entre 1,5 y 4,4 segundos. La G queda debajo y la portada
   entra con un fundido cuando carga; si falla, queda la G.
@@ -467,9 +470,6 @@ En cada etapa, antes de commitear:
 
 ## Abierto
 
-- **"En vivo" apagado.** Mientras las escuchas lleguen a ListenBrainz
-  importadas, y no directo desde el reproductor, llegan con horas de demora y
-  sin tema en curso.
 - **Probar en el navegador** todo lo interactivo (cursor, menú, tema,
   wordmark, parallax, grilla de puntos, entradas, copiado del mail,
   back-to-top, widget de música), en los dos idiomas, con movimiento

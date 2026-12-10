@@ -126,13 +126,15 @@ sitio funciona igual y el widget muestra que la música no está disponible.
 ## Datos en vivo
 
 ```
-ListenBrainz ──► /api/now-playing.json ──► NowPlaying (navegador)
-                 función de Vercel
+Spotify ──► ListenBrainz ──► /api/now-playing.json ──► NowPlaying (navegador)
+                             función de Vercel
 ```
 
-- **Origen.** Lo que escucho queda registrado en
-  [ListenBrainz](https://listenbrainz.org), que publica las escuchas de cada
-  usuario sin pedir clave. El endpoint
+- **Origen.** Spotify está conectado directo a
+  [ListenBrainz](https://listenbrainz.org), que registra lo que escucho y
+  publica las escuchas de cada usuario sin pedir clave. ListenBrainz consulta
+  Spotify cada tanto, así que el tema en curso puede tardar unos minutos en
+  aparecer. El endpoint
   [`now-playing.json.js`](src/pages/api/now-playing.json.js) pide
   `/1/user/{usuario}/listens` y `/1/user/{usuario}/playing-now`, y devuelve
   solo título, artista, álbum, portada y fecha de cada tema. El navegador
@@ -154,7 +156,9 @@ ListenBrainz ──► /api/now-playing.json ──► NowPlaying (navegador)
   eso se usa solo si el título y el artista coinciden, sin contar mayúsculas,
   acentos, puntuación, invitados ("feat.") ni el sufijo de remasterización.
   Va solo en el tema destacado, como etiqueta del vinilo. Sin portada, o
-  mientras carga, la etiqueta es la G.
+  mientras carga, la etiqueta es la G. El tema en curso llega sin
+  emparejamiento, así que muestra la G hasta que queda registrado como
+  escucha.
 - **Links.** Los temas van como texto. El único link es el crédito, "vía
   ListenBrainz", al perfil público.
 - **Actualización y caché.** El widget pide los datos al entrar en pantalla y
@@ -169,9 +173,6 @@ ListenBrainz ──► /api/now-playing.json ──► NowPlaying (navegador)
   responde `rate-limited` con 503 y sin caché, así el pedido siguiente vuelve
   a intentar. Cada pedido lleva un `User-Agent` con el nombre de la
   aplicación y la URL del sitio, como pide la documentación.
-- **Demora.** Las escuchas pueden llegar a ListenBrainz horas después de
-  sonar, según cómo se registren; mientras tanto, el widget muestra las
-  últimas que ya llegaron.
 - **Respuesta.** Siempre JSON con un campo `state`:
 
   ```json

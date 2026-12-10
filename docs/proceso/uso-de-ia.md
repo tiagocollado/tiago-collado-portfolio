@@ -93,11 +93,11 @@ y que el cartel "En vivo" se prenda cuando estoy escuchando.
   7 px del claim. Lo detectó midiendo con Chrome headless antes de
   entregarlo, y lo resolvió sin tocar el alto táctil de las filas.
 - En la migración a ListenBrainz, el primer diagrama del README decía que lo
-  que escucho llega directo a ListenBrainz, cuando hoy llega importado; lo
-  detectó al releer y lo corrigió antes de entregarlo. Su primer conteo de
-  portadas (44 de 50 escuchas) salió de una versión preliminar de la regla de
-  coincidencia; antes de documentarlo lo recalculó con el código final del
-  endpoint (45).
+  que escucho llega directo a ListenBrainz, cuando en ese momento llegaba
+  importado; lo detectó al releer y lo corrigió antes de entregarlo. Su
+  primer conteo de portadas (44 de 50 escuchas) salió de una versión
+  preliminar de la regla de coincidencia; antes de documentarlo lo recalculó
+  con el código final del endpoint (45).
 - La primera definición de Skills activaba una skill al recibir foco. Antes de
   implementarlo, la IA marcó que, con el panel debajo de los nombres, al
   tabular se activaría cada nombre y con Tab no se llegaría a los links de

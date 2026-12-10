@@ -707,9 +707,16 @@ ningún secreto que guardar, y sus datos se publican bajo CC0. Se descartó
 pagar la suscripción: es un costo recurrente para un detalle del About, y el
 widget seguiría dependiendo de un proveedor que ya cambió las reglas una vez.
 
-**Límite.** Mientras las escuchas lleguen a ListenBrainz importadas y no
-directo desde el reproductor, llegan con horas de demora y sin tema en curso:
-el cartel "En vivo" queda apagado.
+**Origen de las escuchas.** Spotify está conectado directo a ListenBrainz,
+que registra el tema en curso y las escuchas. Al principio llegaban
+importadas, con horas de demora y sin tema en curso, así que el cartel "En
+vivo" no se prendía; con la conexión directa, sí. ListenBrainz consulta
+Spotify cada tanto, así que el tema en curso puede tardar unos minutos en
+aparecer.
+
+**Límite.** El tema en curso llega sin emparejamiento con MusicBrainz, así
+que no trae portada: mientras suena, el vinilo muestra la G, y la portada
+aparece cuando queda registrado como escucha.
 
 ### Sitio estático con rutas a pedido solo donde hacen falta
 
