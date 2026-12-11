@@ -1,9 +1,9 @@
 import { LISTENBRAINZ_USERNAME } from 'astro:env/server';
-import { fetchPlayingNow, fetchRecentListens } from '../../utils/listenBrainz.js';
+import { TRACKS_IN_LIST, fetchPlayingNow, fetchRecentListens } from '../../utils/listenBrainz.js';
 
 /*
- * El tema que suena ahora (si hay uno) y los últimos cinco, según
- * ListenBrainz. Corre a pedido, como "/". Siempre responde JSON con `state`:
+ * Seis temas según ListenBrainz: el destacado primero y, después, los cinco
+ * de la lista. Corre a pedido, como "/". Siempre responde JSON con `state`:
  * ok, empty, user-not-found, not-configured, rate-limited, timeout o
  * unavailable. Los pedidos y la forma de cada tema están en
  * src/utils/listenBrainz.js, que también usa la copia del build.
@@ -40,7 +40,10 @@ export async function GET() {
     playingNow = await fetchPlayingNow(LISTENBRAINZ_USERNAME);
   }
 
-  const tracks = playingNow ? [playingNow, ...listens.tracks] : listens.tracks;
+  // Con tema en vivo, el destacado es el que suena y la lista, las cinco
+  // últimas escuchas. Sin él, las seis escuchas ya vienen en ese orden: la
+  // última es el destacado y las otras cinco, la lista.
+  const tracks = playingNow ? [playingNow, ...listens.tracks.slice(0, TRACKS_IN_LIST)] : listens.tracks;
 
   const body = tracks.length > 0 ? { state: 'ok', tracks } : { state: 'empty', tracks: [] };
   return Response.json(body, { headers: { 'Cache-Control': CACHE_SUCCESS } });

@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 
 /*
  * Lo que estoy escuchando, con datos de ListenBrainz, como un tocadiscos. Pide
- * los datos al endpoint propio, nunca a ListenBrainz directo. El disco gira
- * siempre; si de verdad suena algo lo dicen el cartel "En vivo" y el
- * ecualizador en movimiento. Los temas van como texto: el único link es el
- * crédito, al perfil público.
+ * los datos al endpoint propio, nunca a ListenBrainz directo. Arriba va el
+ * tema destacado (el que suena o, si no suena nada, el último) y abajo, en
+ * "Antes de eso", los cinco anteriores, sin repetirlo. El disco gira siempre;
+ * si de verdad suena algo lo dice el cartel "En vivo". Los temas van como
+ * texto: el único link es el crédito, al perfil público.
  *
  * Nunca muestra un error. Arranca con la copia del build (`initialTracks`, los
  * últimos temas al generar el sitio) y solo la reemplaza una respuesta `ok`
@@ -19,10 +20,17 @@ const ENDPOINT = '/api/now-playing.json';
 // nada nuevo.
 const REFRESH_AFTER_MS = 60_000;
 
-// Si cambia, cambia también el texto "Últimos 5".
+// Los temas de "Antes de eso". Tiene que coincidir con TRACKS_IN_LIST de
+// src/utils/listenBrainz.js, que no se importa acá porque es de servidor.
+// Con el destacado, el widget muestra seis.
 const TRACKS_IN_LIST = 5;
+const TRACKS_TO_SHOW = TRACKS_IN_LIST + 1;
 
 const LIST_LABEL_ID = 'now-playing-list-label';
+
+// Las comparten el rótulo de la lista y su lugar en el esqueleto de carga, así
+// los dos ocupan una línea del mismo alto.
+const LIST_LABEL_CLASSES = 'text-[11px] font-mono uppercase tracking-[0.18em]';
 
 // 44 px con el dedo y 28 px con mouse. En escritorio el widget va en posición
 // absoluta junto al texto del About y se midió con este alto: si cambia, hay
@@ -31,9 +39,10 @@ const ROW_HEIGHT = 'h-11 pointer-fine:h-7';
 
 // El endpoint siempre manda JSON con `state`, también en los errores, así que
 // no hace falta mirar el código HTTP. Solo `ok` con temas trae algo para
-// mostrar; todo lo demás (vacío, cualquier error) devuelve null.
+// mostrar; todo lo demás (vacío, cualquier error) devuelve null. El endpoint
+// y la copia del build mandan el destacado primero y la lista después.
 function tracksFromResponse(body) {
-  if (body?.state === 'ok' && body.tracks?.length > 0) return body.tracks.slice(0, TRACKS_IN_LIST);
+  if (body?.state === 'ok' && body.tracks?.length > 0) return body.tracks.slice(0, TRACKS_TO_SHOW);
   return null;
 }
 
@@ -51,7 +60,7 @@ function keepAfterFailure(current) {
 }
 
 function initialView(initialTracks) {
-  if (initialTracks?.length > 0) return { status: 'ok', tracks: initialTracks.slice(0, TRACKS_IN_LIST) };
+  if (initialTracks?.length > 0) return { status: 'ok', tracks: initialTracks.slice(0, TRACKS_TO_SHOW) };
   return { status: 'loading' };
 }
 
@@ -90,9 +99,10 @@ export default function NowPlaying({ texts, profileUrl, initialTracks = null }) 
     };
   }, []);
 
-  // El endpoint manda primero el que suena o, si no suena nada, el último.
   const featured = view.status === 'ok' ? view.tracks[0] : null;
-  const isLive = view.status === 'ok' && view.tracks.some((track) => track.isNowPlaying);
+  const previousTracks = view.status === 'ok' ? view.tracks.slice(1) : [];
+  // Solo el destacado puede sonar: la lista son siempre escuchas terminadas.
+  const isLive = featured?.isNowPlaying === true;
 
   return (
     <div>
@@ -107,7 +117,7 @@ export default function NowPlaying({ texts, profileUrl, initialTracks = null }) 
       >
         <div ref={contentRef} className="p-4">
           <div className="flex justify-end">
-            <LiveSign isLive={isLive} texts={texts} />
+            <LiveSign isLive={isLive} label={texts.live} />
           </div>
 
           <div className="mt-3">
@@ -116,7 +126,7 @@ export default function NowPlaying({ texts, profileUrl, initialTracks = null }) 
             {view.status === 'ok' && (
               <>
                 <Turntable track={featured} />
-                {view.tracks.length > 1 && <Tracklist tracks={view.tracks} texts={texts} />}
+                {previousTracks.length > 0 && <Tracklist tracks={previousTracks} label={texts.listLabel} />}
               </>
             )}
 
@@ -143,24 +153,24 @@ export default function NowPlaying({ texts, profileUrl, initialTracks = null }) 
 }
 
 /*
- * Prendido: relleno terracota con tinta #111110 fija (5:1), y el estado no
- * depende solo del color: pasa de contorno a bloque lleno. Apagado no anuncia
- * nada: con la copia del build, mientras carga o sin datos no se sabe si suena
- * algo.
+ * Solo aparece si el destacado suena ahora: relleno terracota con tinta
+ * #111110 fija (5:1). Si no suena, queda con visibility: hidden, que lo saca
+ * de la vista y del árbol de accesibilidad pero conserva su lugar, así el
+ * widget no cambia de alto. Con la copia del build, mientras carga o sin
+ * datos tampoco se ve: no se sabe si suena algo.
+ *
+ * visibility se transiciona junto con la opacidad: al prender cambia al
+ * principio y al apagar, al final, así el fundido se ve en los dos sentidos.
  */
-function LiveSign({ isLive, texts }) {
+function LiveSign({ isLive, label }) {
   return (
-    <div>
-      <span
-        aria-hidden="true"
-        className={`block border px-1.5 py-0.5 text-[11px] leading-none font-mono uppercase tracking-[0.18em] transition-colors duration-600 ease-expo-out ${
-          isLive ? 'border-accent bg-accent text-[#111110]' : 'border-(--border-strong) text-(--ink-muted)'
-        }`}
-      >
-        {texts.live}
-      </span>
-      {isLive && <span className="sr-only">{texts.statusPlaying}</span>}
-    </div>
+    <span
+      className={`block border border-accent bg-accent px-1.5 py-0.5 text-[11px] leading-none font-mono uppercase tracking-[0.18em] text-[#111110] transition-[opacity,visibility] duration-600 ease-expo-out ${
+        isLive ? 'visible opacity-100' : 'invisible opacity-0'
+      }`}
+    >
+      {label}
+    </span>
   );
 }
 
@@ -186,31 +196,21 @@ function Turntable({ track }) {
   );
 }
 
-// Incluye al destacado, así la lista siempre tiene cinco, suene algo o no. La
-// fila del destacado lleva el ecualizador en vez del número: se ve siempre,
-// para que el widget se lea como música de un vistazo, y solo se mueve si el
-// tema suena ahora.
-function Tracklist({ tracks, texts }) {
+// Los temas anteriores al destacado, sin repetirlo. Se numeran del 02 al 06
+// porque siguen al destacado, que sería el 01. El número es decorativo: la
+// <ol> ya le da el orden al lector de pantalla.
+function Tracklist({ tracks, label }) {
   return (
     <div className="mt-3">
-      <p
-        id={LIST_LABEL_ID}
-        className="text-[11px] font-mono uppercase tracking-[0.18em] text-(--ink-secondary)"
-      >
-        {texts.listLabel}
+      <p id={LIST_LABEL_ID} className={`${LIST_LABEL_CLASSES} text-(--ink-secondary)`}>
+        {label}
       </p>
 
       <ol aria-labelledby={LIST_LABEL_ID} className="mt-1">
         {tracks.map((track, index) => (
           <li key={`${index}-${track.title}`} className={`flex items-center gap-3 ${ROW_HEIGHT} text-xs`}>
-              <span aria-hidden="true" className="flex items-center w-5 shrink-0">
-                {index === 0 ? (
-                  <Equalizer isPlaying={track.isNowPlaying} />
-                ) : (
-                  <span className="font-mono text-[11px] text-(--ink-secondary)">
-                    {String(index + 1).padStart(2, '0')}
-                  </span>
-                )}
+              <span aria-hidden="true" className="w-5 shrink-0 font-mono text-[11px] text-(--ink-secondary)">
+                {String(index + 2).padStart(2, '0')}
               </span>
 
               {/* El artista entra al lado del título o baja a una segunda
@@ -229,8 +229,6 @@ function Tracklist({ tracks, texts }) {
                   </span>
                 )}
               </span>
-
-              {track.isNowPlaying && <span className="sr-only">{texts.statusPlaying}</span>}
           </li>
         ))}
       </ol>
@@ -324,40 +322,8 @@ function EmptyTurntable({ message }) {
   );
 }
 
-/*
- * Quieto, el ecualizador dice "esto es música"; en movimiento, "suena ahora".
- * Por eso solo se mueve con un tema en vivo. Quieto, las barras quedan bajas y
- * en tinta tenue, como el cartel "En vivo" apagado. El contenedor mide siempre
- * h-3, así el cambio de estado no mueve nada. Con movimiento reducido queda
- * quieto también en vivo: lo dicen el cartel y el texto para lectores.
- */
-const EQUALIZER_BARS = [
-  { quietHeight: 'h-1', delay: '0s' },
-  { quietHeight: 'h-1.5', delay: '0.2s' },
-  { quietHeight: 'h-1', delay: '0.4s' },
-];
-
-function Equalizer({ isPlaying }) {
-  const playingClasses = 'bg-accent motion-safe:h-3 motion-safe:animate-equalizer';
-  const quietClasses = 'bg-(--ink-subtle)';
-
-  return (
-    <span aria-hidden="true" className="flex items-end gap-0.5 h-3 shrink-0">
-      {EQUALIZER_BARS.map((bar) => (
-        <span
-          key={bar.delay}
-          className={`w-0.5 ${bar.quietHeight} origin-bottom transition-colors duration-600 ease-expo-out ${
-            isPlaying ? playingClasses : quietClasses
-          }`}
-          style={{ animationDelay: bar.delay }}
-        />
-      ))}
-    </span>
-  );
-}
-
-// Mismas medidas que el caso común (el destacado y cinco filas), así el paso
-// de "cargando" a los datos no cambia el alto.
+// Mismas medidas que el caso común (el destacado y las cinco filas de "Antes
+// de eso"), así el paso de "cargando" a los datos no cambia el alto.
 function LoadingSkeleton({ label }) {
   const pulse = 'bg-(--border-default) motion-safe:animate-pulse';
   const bar = `rounded-sm ${pulse}`;
@@ -373,7 +339,11 @@ function LoadingSkeleton({ label }) {
           </div>
         </div>
         <div className="mt-3">
-          <div className={`h-3 w-20 ${bar}`} />
+          {/* La barra va dentro de una línea de texto con las clases del
+              rótulo: sola mediría 12 px, y la línea del rótulo, 16,5. */}
+          <p className={LIST_LABEL_CLASSES}>
+            <span className={`inline-block h-3 w-20 align-middle ${bar}`} />
+          </p>
           <div className="mt-1">
             {Array.from({ length: TRACKS_IN_LIST }, (_, index) => (
               <div key={index} className={`flex items-center ${ROW_HEIGHT}`}>

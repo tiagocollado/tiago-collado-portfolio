@@ -6,7 +6,14 @@
  */
 
 const LISTENBRAINZ_API_URL = 'https://api.listenbrainz.org/1/user';
-const RECENT_TRACKS_TO_SHOW = 5;
+
+/*
+ * El widget muestra un tema destacado y, debajo, los cinco anteriores. Sin
+ * tema en vivo, los seis son escuchas: la última es el destacado. Con tema en
+ * vivo, el destacado es el que suena y la lista usa solo las cinco primeras.
+ */
+export const TRACKS_IN_LIST = 5;
+const LISTENS_TO_FETCH = TRACKS_IN_LIST + 1;
 const LISTENBRAINZ_TIMEOUT_MS = 5000;
 
 // La documentación exige un User-Agent con nombre, versión y un contacto.
@@ -17,11 +24,12 @@ function userUrl(username) {
 }
 
 /*
- * Los últimos temas escuchados. Devuelve { tracks, remainingRequests } o, si
- * falla, { state, httpStatus } (ver requestListenBrainz).
+ * Las últimas seis escuchas, de la más reciente a la más vieja. Devuelve
+ * { tracks, remainingRequests } o, si falla, { state, httpStatus } (ver
+ * requestListenBrainz).
  */
 export async function fetchRecentListens(username) {
-  const response = await requestListenBrainz(`${userUrl(username)}/listens?count=${RECENT_TRACKS_TO_SHOW}`);
+  const response = await requestListenBrainz(`${userUrl(username)}/listens?count=${LISTENS_TO_FETCH}`);
   if (response.state) return response;
 
   const tracks = (response.payload.listens ?? []).map((listen) => normalizeListen(listen, false));
@@ -38,7 +46,7 @@ export async function fetchPlayingNow(username) {
 }
 
 /*
- * La copia del build: los últimos temas en el momento de generar el sitio,
+ * La copia del build: las últimas seis escuchas al generar el sitio,
  * para que el widget tenga algo que mostrar aunque el endpoint falle. Nunca
  * rompe el build: ante cualquier falla devuelve null y el widget sigue sin
  * copia. No pide lo que suena, porque en una página estática "en vivo" no

@@ -157,9 +157,8 @@
   },
   "now_playing": {
     "label": "LO QUE SUENA CUANDO DISEÑO",
-    "list_label": "Últimos 5",
+    "list_label": "Antes de eso",
     "live": "En vivo",
-    "status_playing": "Sonando ahora",
     "loading": "Cargando lo que estoy escuchando",
     "no_tracks": "Normalmente, acá aparece lo que escucho mientras diseño.",
     "credit": "vía ListenBrainz"
