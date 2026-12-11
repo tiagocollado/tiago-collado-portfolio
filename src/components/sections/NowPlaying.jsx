@@ -3,8 +3,14 @@ import { useEffect, useRef, useState } from 'react';
 /*
  * Lo que estoy escuchando, con datos de ListenBrainz, como un tocadiscos. Pide
  * los datos al endpoint propio, nunca a ListenBrainz directo. El disco gira
- * siempre; si de verdad suena algo lo dice el cartel "En vivo". Los temas van
- * como texto: el único link es el crédito, al perfil público.
+ * siempre; si de verdad suena algo lo dicen el cartel "En vivo" y el
+ * ecualizador en movimiento. Los temas van como texto: el único link es el
+ * crédito, al perfil público.
+ *
+ * Nunca muestra un error. Arranca con la copia del build (`initialTracks`, los
+ * últimos temas al generar el sitio) y solo la reemplaza una respuesta `ok`
+ * del endpoint; cualquier otra respuesta deja lo que se estaba mostrando. Sin
+ * copia y sin respuesta buena, muestra el disco con una frase neutra.
  */
 
 const ENDPOINT = '/api/now-playing.json';
@@ -24,17 +30,33 @@ const LIST_LABEL_ID = 'now-playing-list-label';
 const ROW_HEIGHT = 'h-11 pointer-fine:h-7';
 
 // El endpoint siempre manda JSON con `state`, también en los errores, así que
-// no hace falta mirar el código HTTP.
-function viewFromResponse(body) {
-  if (body?.state === 'ok' && body.tracks?.length > 0) {
-    return { status: 'ok', tracks: body.tracks.slice(0, TRACKS_IN_LIST) };
-  }
-  if (body?.state === 'empty') return { status: 'empty' };
-  return { status: 'error' };
+// no hace falta mirar el código HTTP. Solo `ok` con temas trae algo para
+// mostrar; todo lo demás (vacío, cualquier error) devuelve null.
+function tracksFromResponse(body) {
+  if (body?.state === 'ok' && body.tracks?.length > 0) return body.tracks.slice(0, TRACKS_IN_LIST);
+  return null;
 }
 
-export default function NowPlaying({ texts, profileUrl }) {
-  const [view, setView] = useState({ status: 'loading' });
+/*
+ * Cuando el pedido falla, se queda lo que había. Mientras cargaba sin copia,
+ * pasa a la frase sin datos. Si había temas, se quedan, pero ninguno sigue "en
+ * vivo": es una respuesta vieja y no se sabe si todavía suena.
+ */
+function keepAfterFailure(current) {
+  if (current.status === 'loading') return { status: 'no-tracks' };
+  if (current.status === 'ok') {
+    return { status: 'ok', tracks: current.tracks.map((track) => ({ ...track, isNowPlaying: false })) };
+  }
+  return current;
+}
+
+function initialView(initialTracks) {
+  if (initialTracks?.length > 0) return { status: 'ok', tracks: initialTracks.slice(0, TRACKS_IN_LIST) };
+  return { status: 'loading' };
+}
+
+export default function NowPlaying({ texts, profileUrl, initialTracks = null }) {
+  const [view, setView] = useState(() => initialView(initialTracks));
   const [contentRef, contentHeight] = useElementHeight();
 
   useEffect(() => {
@@ -47,9 +69,11 @@ export default function NowPlaying({ texts, profileUrl }) {
       lastFetchAt = Date.now();
       try {
         const response = await fetch(ENDPOINT, { signal: controller.signal });
-        setView(viewFromResponse(await response.json()));
+        const tracks = tracksFromResponse(await response.json());
+        setView((current) => (tracks ? { status: 'ok', tracks } : keepAfterFailure(current)));
       } catch (error) {
-        if (error.name !== 'AbortError') setView({ status: 'error' });
+        // Red caída o JSON roto: lo mismo que una respuesta de error.
+        if (error.name !== 'AbortError') setView(keepAfterFailure);
       }
     }
 
@@ -96,11 +120,10 @@ export default function NowPlaying({ texts, profileUrl }) {
               </>
             )}
 
-            {view.status === 'empty' && <EmptyTurntable message={texts.empty} />}
-            {view.status === 'error' && <EmptyTurntable message={texts.error} />}
+            {view.status === 'no-tracks' && <EmptyTurntable message={texts.noTracks} />}
           </div>
 
-          {/* El crédito va en todos los estados, también en los de error. */}
+          {/* El crédito va en todos los estados, también sin datos. */}
           <div className="flex justify-end mt-2">
             <a
               href={profileUrl}
@@ -122,7 +145,8 @@ export default function NowPlaying({ texts, profileUrl }) {
 /*
  * Prendido: relleno terracota con tinta #111110 fija (5:1), y el estado no
  * depende solo del color: pasa de contorno a bloque lleno. Apagado no anuncia
- * nada: mientras carga o ante un error no se sabe si suena algo.
+ * nada: con la copia del build, mientras carga o sin datos no se sabe si suena
+ * algo.
  */
 function LiveSign({ isLive, texts }) {
   return (
@@ -162,7 +186,10 @@ function Turntable({ track }) {
   );
 }
 
-// Incluye al destacado, así la lista siempre tiene cinco, suene algo o no.
+// Incluye al destacado, así la lista siempre tiene cinco, suene algo o no. La
+// fila del destacado lleva el ecualizador en vez del número: se ve siempre,
+// para que el widget se lea como música de un vistazo, y solo se mueve si el
+// tema suena ahora.
 function Tracklist({ tracks, texts }) {
   return (
     <div className="mt-3">
@@ -177,8 +204,8 @@ function Tracklist({ tracks, texts }) {
         {tracks.map((track, index) => (
           <li key={`${index}-${track.title}`} className={`flex items-center gap-3 ${ROW_HEIGHT} text-xs`}>
               <span aria-hidden="true" className="flex items-center w-5 shrink-0">
-                {track.isNowPlaying ? (
-                  <Equalizer />
+                {index === 0 ? (
+                  <Equalizer isPlaying={track.isNowPlaying} />
                 ) : (
                   <span className="font-mono text-[11px] text-(--ink-secondary)">
                     {String(index + 1).padStart(2, '0')}
@@ -297,20 +324,32 @@ function EmptyTurntable({ message }) {
   );
 }
 
+/*
+ * Quieto, el ecualizador dice "esto es música"; en movimiento, "suena ahora".
+ * Por eso solo se mueve con un tema en vivo. Quieto, las barras quedan bajas y
+ * en tinta tenue, como el cartel "En vivo" apagado. El contenedor mide siempre
+ * h-3, así el cambio de estado no mueve nada. Con movimiento reducido queda
+ * quieto también en vivo: lo dicen el cartel y el texto para lectores.
+ */
 const EQUALIZER_BARS = [
-  { restHeight: 'h-1.5', delay: '0s' },
-  { restHeight: 'h-3', delay: '0.2s' },
-  { restHeight: 'h-2', delay: '0.4s' },
+  { quietHeight: 'h-1', delay: '0s' },
+  { quietHeight: 'h-1.5', delay: '0.2s' },
+  { quietHeight: 'h-1', delay: '0.4s' },
 ];
 
-function Equalizer() {
+function Equalizer({ isPlaying }) {
+  const playingClasses = 'bg-accent motion-safe:h-3 motion-safe:animate-equalizer';
+  const quietClasses = 'bg-(--ink-subtle)';
+
   return (
     <span aria-hidden="true" className="flex items-end gap-0.5 h-3 shrink-0">
       {EQUALIZER_BARS.map((bar) => (
         <span
           key={bar.delay}
-          className={`w-0.5 ${bar.restHeight} motion-safe:h-3 origin-bottom motion-safe:animate-equalizer`}
-          style={{ backgroundColor: 'var(--color-accent)', animationDelay: bar.delay }}
+          className={`w-0.5 ${bar.quietHeight} origin-bottom transition-colors duration-600 ease-expo-out ${
+            isPlaying ? playingClasses : quietClasses
+          }`}
+          style={{ animationDelay: bar.delay }}
         />
       ))}
     </span>

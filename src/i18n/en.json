@@ -161,8 +161,7 @@
     "live": "Live",
     "status_playing": "Playing now",
     "loading": "Loading what I’m listening to",
-    "empty": "I haven’t logged any tracks yet.",
-    "error": "Couldn’t load the music right now.",
+    "no_tracks": "Usually, the music I design to shows up here.",
     "credit": "via ListenBrainz"
   },
   "skills": {

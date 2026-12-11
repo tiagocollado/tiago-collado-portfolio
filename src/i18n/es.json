@@ -161,8 +161,7 @@
     "live": "En vivo",
     "status_playing": "Sonando ahora",
     "loading": "Cargando lo que estoy escuchando",
-    "empty": "Todavía no registré ningún tema.",
-    "error": "No pude cargar la música ahora.",
+    "no_tracks": "Normalmente, acá aparece lo que escucho mientras diseño.",
     "credit": "vía ListenBrainz"
   },
   "skills": {
