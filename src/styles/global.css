@@ -20,6 +20,15 @@
 
   --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
 
+  /* El punto del cartel "En vivo": late lento, para que se lea como señal
+     y no distraiga del resto del widget. */
+  --animate-live-dot: live-dot 2s ease-in-out infinite;
+
+  @keyframes live-dot {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.3; }
+  }
+
   --animate-fade-in: fade-in 0.4s var(--ease-expo-out);
 
   @keyframes fade-in {

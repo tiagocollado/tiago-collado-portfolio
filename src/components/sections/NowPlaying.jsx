@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
  * Lo que estoy escuchando, con datos de ListenBrainz, como un tocadiscos. Pide
  * los datos al endpoint propio, nunca a ListenBrainz directo. Arriba va el
  * tema destacado (el que suena o, si no suena nada, el último) y abajo, en
- * "Antes de eso", los cinco anteriores, sin repetirlo. El disco gira siempre;
+ * "Venía sonando", los cinco anteriores, sin repetirlo. El disco gira siempre;
  * si de verdad suena algo lo dice el cartel "En vivo". Los temas van como
  * texto: el único link es el crédito, al perfil público.
  *
@@ -20,7 +20,7 @@ const ENDPOINT = '/api/now-playing.json';
 // nada nuevo.
 const REFRESH_AFTER_MS = 60_000;
 
-// Los temas de "Antes de eso". Tiene que coincidir con TRACKS_IN_LIST de
+// Los temas de "Venía sonando". Tiene que coincidir con TRACKS_IN_LIST de
 // src/utils/listenBrainz.js, que no se importa acá porque es de servidor.
 // Con el destacado, el widget muestra seis.
 const TRACKS_IN_LIST = 5;
@@ -153,24 +153,32 @@ export default function NowPlaying({ texts, profileUrl, initialTracks = null }) 
 }
 
 /*
- * Solo aparece si el destacado suena ahora: relleno terracota con tinta
- * #111110 fija (5:1). Si no suena, queda con visibility: hidden, que lo saca
- * de la vista y del árbol de accesibilidad pero conserva su lugar, así el
- * widget no cambia de alto. Con la copia del build, mientras carga o sin
- * datos tampoco se ve: no se sabe si suena algo.
+ * Se ve siempre. Apagado: borde y texto en gris, decorativo (aria-hidden),
+ * porque "En vivo" leído sería falso; con la copia del build, mientras carga
+ * o sin datos tampoco se sabe si suena algo. Prendido (el destacado suena
+ * ahora): relleno terracota con tinta #111110 fija (5:1), un punto al lado
+ * que late y el texto visible para lectores de pantalla.
  *
- * visibility se transiciona junto con la opacidad: al prender cambia al
- * principio y al apagar, al final, así el fundido se ve en los dos sentidos.
+ * El estado no depende solo del color: prendido suma el punto y el cartel
+ * pasa de contorno a bloque lleno. El punto ocupa su lugar también apagado
+ * (con visibility: hidden), así el cartel no se corre al prenderse. Con
+ * movimiento reducido, el punto queda fijo.
  */
 function LiveSign({ isLive, label }) {
   return (
-    <span
-      className={`block border border-accent bg-accent px-1.5 py-0.5 text-[11px] leading-none font-mono uppercase tracking-[0.18em] text-[#111110] transition-[opacity,visibility] duration-600 ease-expo-out ${
-        isLive ? 'visible opacity-100' : 'invisible opacity-0'
-      }`}
-    >
-      {label}
-    </span>
+    <div aria-hidden={isLive ? undefined : true} className="flex items-center gap-2">
+      <span
+        aria-hidden="true"
+        className={`size-1.5 rounded-full bg-accent ${isLive ? 'visible motion-safe:animate-live-dot' : 'invisible'}`}
+      />
+      <span
+        className={`block border px-1.5 py-0.5 text-[11px] leading-none font-mono uppercase tracking-[0.18em] transition-colors duration-600 ease-expo-out ${
+          isLive ? 'border-accent bg-accent text-[#111110]' : 'border-(--border-strong) text-(--ink-muted)'
+        }`}
+      >
+        {label}
+      </span>
+    </div>
   );
 }
 
@@ -322,8 +330,8 @@ function EmptyTurntable({ message }) {
   );
 }
 
-// Mismas medidas que el caso común (el destacado y las cinco filas de "Antes
-// de eso"), así el paso de "cargando" a los datos no cambia el alto.
+// Mismas medidas que el caso común (el destacado y las cinco filas de "Venía
+// sonando"), así el paso de "cargando" a los datos no cambia el alto.
 function LoadingSkeleton({ label }) {
   const pulse = 'bg-(--border-default) motion-safe:animate-pulse';
   const bar = `rounded-sm ${pulse}`;

@@ -157,7 +157,7 @@
   },
   "now_playing": {
     "label": "LO QUE SUENA CUANDO DISEÑO",
-    "list_label": "Antes de eso",
+    "list_label": "Venía sonando",
     "live": "En vivo",
     "loading": "Cargando lo que estoy escuchando",
     "no_tracks": "Normalmente, acá aparece lo que escucho mientras diseño.",
