@@ -804,8 +804,8 @@ falla sin explicación, y el build no arma la copia del widget.
 ### El widget de música nunca muestra un error
 
 > **Reemplazada en parte** por "El destacado no se repite en la lista": la
-> copia del build trae 6 escuchas y el rótulo de la lista pasó a ser "Antes
-> de eso".
+> copia del build trae 6 escuchas y el rótulo de la lista pasó a ser "Venía
+> sonando".
 
 **Contexto.** En una presentación en vivo del sitio, el pedido a
 ListenBrainz falló y el widget mostró "No pude cargar la música ahora." Un
@@ -1111,8 +1111,9 @@ cursor; por eso se queda, marcada con un mini disco (y no solo con color).
 
 ### El disco gira siempre; el estado en vivo lo dice el cartel
 
-> **Reemplazada en parte** por "El destacado no se repite en la lista": el
-> cartel ya no tiene versión apagada; si no suena nada, no se ve.
+> **Reemplazada en parte** por "Un punto que late en el cartel prendido":
+> prendido lleva además un punto, y el lector de pantalla oye "En vivo" en
+> vez de "Sonando ahora".
 
 > Reemplaza a "El disco gira solo si suena", la primera versión del
 > tocadiscos: el giro continuo solo con `isNowPlaying`, y al poner un tema que
@@ -1196,18 +1197,16 @@ el cartel apagado, para que el estado no dependa solo del movimiento.
 ### El destacado no se repite en la lista
 
 > Reemplaza a "El ecualizador del destacado se ve siempre y solo se mueve en
-> vivo", y en parte a "El disco gira siempre; el estado en vivo lo dice el
-> cartel" (el cartel apagado) y a "El widget de música nunca muestra un
-> error" (las 5 escuchas de la copia y el rótulo "Últimos 5").
+> vivo", y en parte a "El widget de música nunca muestra un error" (las 5
+> escuchas de la copia y el rótulo "Últimos 5").
 
 **Contexto.** La lista "Últimos 5" incluía al tema destacado como primera
 fila, así que el mismo tema se leía dos veces seguidas: en el vinilo y en la
-lista. El ecualizador marcaba esa fila repetida. Y el cartel "En vivo"
-apagado, con borde y texto tenues, se veía siempre, aunque no sonara nada.
+lista. El ecualizador marcaba esa fila repetida.
 
 **Decisión.**
 
-- **La lista pasa a ser "Antes de eso" / "Before that":** los cinco temas
+- **La lista pasa a ser "Venía sonando" / "Earlier on":** los cinco temas
   anteriores al destacado, sin repetirlo, numerados del 02 al 06. La
   numeración sigue al destacado, que sería el 01.
 - **Seis temas en los datos.** El endpoint pide las últimas 6 escuchas. Sin
@@ -1216,13 +1215,8 @@ apagado, con borde y texto tenues, se veía siempre, aunque no sonara nada.
   cinco últimas escuchas. La copia del build trae las mismas 6 escuchas.
   Siguen siendo dos pedidos con un segundo entre medio: pedir 6 en vez de 5
   no suma ninguno.
-- **Sin ecualizador.**
-- **El cartel "En vivo" se ve solo si el destacado suena.** Si no, queda con
-  `visibility: hidden`: no se ve, los lectores de pantalla no lo leen y
-  conserva su lugar. Como ya no hay una versión apagada que esconder, el
-  cartel deja de llevar `aria-hidden` y se lee tal cual; sale la key
-  `now_playing.status_playing` ("Sonando ahora"), que era su texto para
-  lectores de pantalla.
+- **Sin ecualizador.** Lo que decía en movimiento ("suena ahora") pasa al
+  cartel (ver "Un punto que late en el cartel prendido").
 - **El alto no cambia entre los estados con datos:** 318,5 px a 1440 y
   398,5 px a 375, con y sin tema en vivo, con la copia y con el esqueleto de
   carga. El esqueleto medía 4,5 px menos: la barra que ocupa el lugar del
@@ -1233,10 +1227,42 @@ apagado, con borde y texto tenues, se veía siempre, aunque no sonara nada.
 (Estética-Usabilidad: menos elementos, mejor resueltos). Con la lista
 empezando después del destacado, el widget muestra seis temas en el mismo
 espacio. El ecualizador quieto estaba para que el widget se leyera como
-música de un vistazo, y eso ya lo dicen el vinilo que gira y la lista. El
-cartel apagado no afirmaba nada, pero ocupaba un lugar visible para decir
-que algo *no* pasa: ahora aparece solo cuando hay algo que anunciar, y su
-lugar reservado evita que el widget salte al prenderse.
+música de un vistazo, y eso ya lo dicen el vinilo que gira y la lista.
+"Venía sonando" nombra la relación con el destacado (lo que sonó antes) en
+vez de una cantidad, y en mayúsculas entra en una línea también a 375 px.
+
+### Un punto que late en el cartel prendido
+
+> Reemplaza en parte a "El disco gira siempre; el estado en vivo lo dice el
+> cartel": el cartel se sigue viendo siempre, prendido o apagado.
+
+**Contexto.** Con el ecualizador afuera (ver "El destacado no se repite en
+la lista"), lo único que distinguía "suena ahora" de "no suena" era el
+cartel, y la diferencia más visible entre sus dos estados era el color:
+gris contra terracota.
+
+**Decisión.**
+
+- **Apagado:** borde y texto en gris, como antes. Decorativo
+  (`aria-hidden`): "En vivo" leído sería falso, y con la copia del build,
+  mientras carga o sin datos no se sabe si suena algo.
+- **Prendido** (el destacado tiene `isNowPlaying`): relleno terracota con
+  tinta `#111110` fija (5:1) y, a la izquierda, un punto terracota que late
+  lento (opacidad de 1 a 0,3 en 2 s). Los lectores de pantalla leen el
+  cartel tal cual, "En vivo". Sale la key `now_playing.status_playing`
+  ("Sonando ahora"), que era su texto aparte para lectores.
+- **Con movimiento reducido, el punto queda fijo** (`motion-safe`): la señal
+  sigue siendo que el punto está.
+- **El punto ocupa su lugar también apagado**, con `visibility: hidden`: el
+  cartel no se corre al prenderse y el alto del widget no cambia.
+
+**Por qué.** El estado no puede depender solo del color (WCAG 1.4.1): quien
+no distingue el terracota del gris, o mira la pantalla con poco contraste,
+tiene que poder saber igual si suena algo. El punto es una forma que aparece
+solo en vivo, así que la diferencia se ve sin color y sin movimiento; el
+latido la refuerza para quien sí lo ve. Un punto que late es además la señal
+conocida de "en vivo" en transmisiones y grabaciones, así que no hace falta
+explicarla.
 
 ### El alto del widget se anima
 

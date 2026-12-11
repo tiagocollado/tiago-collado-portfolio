@@ -152,10 +152,10 @@ Spotify ──► ListenBrainz ──► /api/now-playing.json ──► NowPlay
   algo, el destacado es ese y le siguen las 5 últimas escuchas; si no, el
   destacado es la última escucha y le siguen las 5 anteriores. Si el segundo
   pedido falla, responde igual, sin "en vivo". El widget muestra el
-  destacado en el vinilo y debajo "Antes de eso", numerada del 02 al 06, sin
-  repetirlo. El cartel "En vivo" se ve solo si el destacado suena ahora; si
-  no, queda oculto también para lectores de pantalla, pero conserva su
-  lugar.
+  destacado en el vinilo y debajo "Venía sonando", numerada del 02 al 06, sin
+  repetirlo. El cartel "En vivo" se ve siempre: en gris y decorativo si no
+  suena nada; en terracota, con un punto que late y visible para lectores de
+  pantalla si el destacado suena ahora.
 - **Nombres y portadas.** Título, artista y álbum salen de lo que registró el
   reproductor (`track_metadata`), no del emparejamiento con MusicBrainz
   (`mbid_mapping`), que a veces se equivoca de tema. La portada sí sale del
@@ -213,7 +213,7 @@ Spotify ──► ListenBrainz ──► /api/now-playing.json ──► NowPlay
   - Sin copia y sin respuesta `ok` (vacío o cualquier error): el disco con
     la G y "Normalmente, acá aparece lo que escucho mientras diseño."
   - Si un refresco falla después de mostrar datos en vivo, los temas quedan
-    y el cartel "En vivo" se oculta: ya no se sabe si suena.
+    y el cartel "En vivo" se apaga: ya no se sabe si suena.
   - Sin JavaScript, el widget no se muestra.
 
 ## Responsive y accesibilidad
@@ -230,7 +230,8 @@ Spotify ──► ListenBrainz ──► /api/now-playing.json ──► NowPlay
   `--ink-secondary` a 7,1:1 o más; subrayado de la skill activa a 5,04:1
   (oscuro) y 3,76:1 (claro).
 - **Movimiento reducido**: entradas solo con fade, grilla de puntos quieta,
-  disco sin girar, cambio de skill instantáneo.
+  disco sin girar, punto del cartel "En vivo" fijo, cambio de skill
+  instantáneo.
 - **Sin JavaScript**: el contenido se ve, salvo los títulos animados (ver
   [Limitaciones y mejoras](#limitaciones-y-mejoras)), y Skills abre todos sus
   paneles.

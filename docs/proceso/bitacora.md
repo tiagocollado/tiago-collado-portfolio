@@ -252,12 +252,13 @@ música nunca muestra un error" y "`stale-if-error` evaluado y descartado por
 ahora".
 
 **El destacado no se repite.** La lista "Últimos 5" empezaba por el mismo
-tema del vinilo. Pasó a ser "Antes de eso": los cinco temas anteriores al
+tema del vinilo. Pasó a ser "Venía sonando": los cinco temas anteriores al
 destacado, numerados del 02 al 06. El endpoint y la copia del build piden 6
 escuchas en vez de 5, sin sumar pedidos. Salió el ecualizador, que marcaba la
-fila repetida, y el cartel "En vivo" se ve solo cuando suena algo, con su
-lugar reservado para que el widget no cambie de alto. El porqué está en
-[decisiones.md](decisiones.md): "El destacado no se repite en la lista".
+fila repetida. Sin él, el estado en vivo quedaba dicho solo por el color del
+cartel, así que el cartel prendido suma un punto que late. El porqué está en
+[decisiones.md](decisiones.md): "El destacado no se repite en la lista" y
+"Un punto que late en el cartel prendido".
 
 **Qué costó.**
 
@@ -494,7 +495,8 @@ En cada etapa, antes de commitear:
   por DevTools Protocol: que la isla se haya hidratado, qué texto se ve, que
   no haya texto de error en el HTML del widget ni en el árbol de
   accesibilidad, que el destacado no se repita en la lista, el cartel "En
-  vivo" (visible y en el árbol de accesibilidad solo con tema en vivo) y que
+  vivo" (en el árbol de accesibilidad solo con tema en vivo, y el punto
+  animado, o fijo con movimiento reducido) y que
   el alto de la card no cambie entre el esqueleto, la copia y los datos, con
   y sin tema en vivo.
 - El cambio de idioma, en Chrome headless manejado por DevTools Protocol, con
