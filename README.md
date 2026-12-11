@@ -146,14 +146,16 @@ Spotify ──► ListenBrainz ──► /api/now-playing.json ──► NowPlay
   servidor (`astro:env`): el usuario no es un secreto, pero solo lo leen el
   endpoint y el About, en el build, para el link al perfil. En producción va
   en las variables de entorno del proyecto de Vercel; en local, en `.env`.
-- **Escuchando ahora o lo último.** El endpoint pide primero los últimos 5 y,
-  un segundo después, el tema en curso: la API pide no hacer más de un pedido
-  por segundo. Si el segundo pedido falla, el widget muestra los últimos 5
-  sin "en vivo". El endpoint devuelve el que suena (si hay) seguido de los
-  últimos 5, y el widget muestra 5 contando el destacado. La fila del
-  destacado lleva siempre un ecualizador en lugar del número: quieto (barras
-  bajas, en tinta tenue) si no suena nada, y en movimiento, junto con el
-  cartel "En vivo", si el tema suena ahora.
+- **El destacado y lo anterior.** El endpoint pide primero las últimas 6
+  escuchas y, un segundo después, el tema en curso: la API pide no hacer más
+  de un pedido por segundo. Devuelve 6 temas, el destacado primero. Si suena
+  algo, el destacado es ese y le siguen las 5 últimas escuchas; si no, el
+  destacado es la última escucha y le siguen las 5 anteriores. Si el segundo
+  pedido falla, responde igual, sin "en vivo". El widget muestra el
+  destacado en el vinilo y debajo "Antes de eso", numerada del 02 al 06, sin
+  repetirlo. El cartel "En vivo" se ve solo si el destacado suena ahora; si
+  no, queda oculto también para lectores de pantalla, pero conserva su
+  lugar.
 - **Nombres y portadas.** Título, artista y álbum salen de lo que registró el
   reproductor (`track_metadata`), no del emparejamiento con MusicBrainz
   (`mbid_mapping`), que a veces se equivoca de tema. La portada sí sale del
@@ -166,9 +168,10 @@ Spotify ──► ListenBrainz ──► /api/now-playing.json ──► NowPlay
   escucha.
 - **Links.** Los temas van como texto. El único link es el crédito, "vía
   ListenBrainz", al perfil público.
-- **Copia del build.** Al generar el sitio, el About pide los últimos 5 a
-  ListenBrainz (solo `/listens`: en una página estática, "en vivo" no sería
-  cierto) y los deja en la página como datos iniciales del widget. `/en` y
+- **Copia del build.** Al generar el sitio, el About pide las últimas 6
+  escuchas a ListenBrainz (solo `/listens`: en una página estática, "en vivo"
+  no sería cierto) y las deja en la página como datos iniciales del widget.
+  `/en` y
   `/es` comparten un solo pedido. El widget muestra la copia apenas carga y
   después pide el endpoint: si responde `ok`, la reemplaza; con cualquier
   otra respuesta, se queda con ella. El build nunca falla por ListenBrainz:
@@ -204,12 +207,13 @@ Spotify ──► ListenBrainz ──► /api/now-playing.json ──► NowPlay
   lectores de pantalla.
   - Con copia del build: la copia de entrada, sin "en vivo"; la reemplaza
     solo una respuesta `ok`.
-  - Sin copia, mientras carga: un esqueleto con las medidas del contenido,
-    sin saltos de alto.
+  - Sin copia, mientras carga: un esqueleto con las medidas del contenido.
+    Entre el esqueleto, la copia y los datos, con o sin tema en vivo, el alto
+    no cambia: 318,5 px a 1440 y 398,5 px a 375.
   - Sin copia y sin respuesta `ok` (vacío o cualquier error): el disco con
     la G y "Normalmente, acá aparece lo que escucho mientras diseño."
   - Si un refresco falla después de mostrar datos en vivo, los temas quedan
-    y el cartel "En vivo" se apaga: ya no se sabe si suena.
+    y el cartel "En vivo" se oculta: ya no se sabe si suena.
   - Sin JavaScript, el widget no se muestra.
 
 ## Responsive y accesibilidad
@@ -226,7 +230,7 @@ Spotify ──► ListenBrainz ──► /api/now-playing.json ──► NowPlay
   `--ink-secondary` a 7,1:1 o más; subrayado de la skill activa a 5,04:1
   (oscuro) y 3,76:1 (claro).
 - **Movimiento reducido**: entradas solo con fade, grilla de puntos quieta,
-  disco sin girar y ecualizador quieto, cambio de skill instantáneo.
+  disco sin girar, cambio de skill instantáneo.
 - **Sin JavaScript**: el contenido se ve, salvo los títulos animados (ver
   [Limitaciones y mejoras](#limitaciones-y-mejoras)), y Skills abre todos sus
   paneles.

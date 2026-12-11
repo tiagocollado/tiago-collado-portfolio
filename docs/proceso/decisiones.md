@@ -803,6 +803,10 @@ falla sin explicación, y el build no arma la copia del widget.
 
 ### El widget de música nunca muestra un error
 
+> **Reemplazada en parte** por "El destacado no se repite en la lista": la
+> copia del build trae 6 escuchas y el rótulo de la lista pasó a ser "Antes
+> de eso".
+
 **Contexto.** En una presentación en vivo del sitio, el pedido a
 ListenBrainz falló y el widget mostró "No pude cargar la música ahora." Un
 mensaje de error en un detalle secundario del About le dice al visitante que
@@ -1107,6 +1111,9 @@ cursor; por eso se queda, marcada con un mini disco (y no solo con color).
 
 ### El disco gira siempre; el estado en vivo lo dice el cartel
 
+> **Reemplazada en parte** por "El destacado no se repite en la lista": el
+> cartel ya no tiene versión apagada; si no suena nada, no se ve.
+
 > Reemplaza a "El disco gira solo si suena", la primera versión del
 > tocadiscos: el giro continuo solo con `isNowPlaying`, y al poner un tema que
 > no suena, media vuelta y quieto.
@@ -1153,6 +1160,9 @@ sobre el relleno terracota sí.
 
 ### El ecualizador del destacado se ve siempre y solo se mueve en vivo
 
+> **Reemplazada** por "El destacado no se repite en la lista": sin el
+> destacado en la lista no queda fila que marcar, y el ecualizador salió.
+
 > Reemplaza a "La fila del tema que suena conserva su ecualizador", de "El
 > disco gira siempre; el estado en vivo lo dice el cartel".
 
@@ -1182,6 +1192,51 @@ lee como música y uno que gira no promete nada, por eso gira siempre, como
 ambiente. El ecualizador en movimiento sí promete, así que queda atado al
 estado real, como el cartel. Las barras quietas van en tinta tenue, igual que
 el cartel apagado, para que el estado no dependa solo del movimiento.
+
+### El destacado no se repite en la lista
+
+> Reemplaza a "El ecualizador del destacado se ve siempre y solo se mueve en
+> vivo", y en parte a "El disco gira siempre; el estado en vivo lo dice el
+> cartel" (el cartel apagado) y a "El widget de música nunca muestra un
+> error" (las 5 escuchas de la copia y el rótulo "Últimos 5").
+
+**Contexto.** La lista "Últimos 5" incluía al tema destacado como primera
+fila, así que el mismo tema se leía dos veces seguidas: en el vinilo y en la
+lista. El ecualizador marcaba esa fila repetida. Y el cartel "En vivo"
+apagado, con borde y texto tenues, se veía siempre, aunque no sonara nada.
+
+**Decisión.**
+
+- **La lista pasa a ser "Antes de eso" / "Before that":** los cinco temas
+  anteriores al destacado, sin repetirlo, numerados del 02 al 06. La
+  numeración sigue al destacado, que sería el 01.
+- **Seis temas en los datos.** El endpoint pide las últimas 6 escuchas. Sin
+  tema en vivo, el destacado es la última escucha y la lista, las cinco
+  siguientes. Con tema en vivo, el destacado es el que suena y la lista, las
+  cinco últimas escuchas. La copia del build trae las mismas 6 escuchas.
+  Siguen siendo dos pedidos con un segundo entre medio: pedir 6 en vez de 5
+  no suma ninguno.
+- **Sin ecualizador.**
+- **El cartel "En vivo" se ve solo si el destacado suena.** Si no, queda con
+  `visibility: hidden`: no se ve, los lectores de pantalla no lo leen y
+  conserva su lugar. Como ya no hay una versión apagada que esconder, el
+  cartel deja de llevar `aria-hidden` y se lee tal cual; sale la key
+  `now_playing.status_playing` ("Sonando ahora"), que era su texto para
+  lectores de pantalla.
+- **El alto no cambia entre los estados con datos:** 318,5 px a 1440 y
+  398,5 px a 375, con y sin tema en vivo, con la copia y con el esqueleto de
+  carga. El esqueleto medía 4,5 px menos: la barra que ocupa el lugar del
+  rótulo de la lista medía 12 px, y la línea del rótulo, 16,5. Ahora la barra
+  va dentro de una línea con las mismas clases que el rótulo.
+
+**Por qué.** El mismo tema dos veces ocupa una fila sin dar información
+(Estética-Usabilidad: menos elementos, mejor resueltos). Con la lista
+empezando después del destacado, el widget muestra seis temas en el mismo
+espacio. El ecualizador quieto estaba para que el widget se leyera como
+música de un vistazo, y eso ya lo dicen el vinilo que gira y la lista. El
+cartel apagado no afirmaba nada, pero ocupaba un lugar visible para decir
+que algo *no* pasa: ahora aparece solo cuando hay algo que anunciar, y su
+lugar reservado evita que el widget salte al prenderse.
 
 ### El alto del widget se anima
 

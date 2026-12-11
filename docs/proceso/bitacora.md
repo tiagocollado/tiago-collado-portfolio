@@ -243,15 +243,21 @@ temas pasaron a texto: el único link es el crédito, al perfil público.
 
 **Sin mensajes de error.** En una presentación en vivo, el pedido a
 ListenBrainz falló y el widget mostró su mensaje de error. Ahora el build
-deja en la página una copia de los últimos 5 temas, el widget la muestra de
+deja en la página una copia de las últimas escuchas, el widget la muestra de
 entrada y solo la reemplaza una respuesta correcta del endpoint. Sin copia,
 muestra el disco con una frase neutra en vez del error. La lógica de
 ListenBrainz pasó a `src/utils/listenBrainz.js`, compartida por el endpoint y
-el build. El ecualizador del tema destacado se ve siempre: quieto si no
-suena nada y en movimiento solo en vivo. El porqué está en
-[decisiones.md](decisiones.md): "El widget de música nunca muestra un
-error", "`stale-if-error` evaluado y descartado por ahora" y "El
-ecualizador del destacado se ve siempre y solo se mueve en vivo".
+el build. El porqué está en [decisiones.md](decisiones.md): "El widget de
+música nunca muestra un error" y "`stale-if-error` evaluado y descartado por
+ahora".
+
+**El destacado no se repite.** La lista "Últimos 5" empezaba por el mismo
+tema del vinilo. Pasó a ser "Antes de eso": los cinco temas anteriores al
+destacado, numerados del 02 al 06. El endpoint y la copia del build piden 6
+escuchas en vez de 5, sin sumar pedidos. Salió el ecualizador, que marcaba la
+fila repetida, y el cartel "En vivo" se ve solo cuando suena algo, con su
+lugar reservado para que el widget no cambie de alto. El porqué está en
+[decisiones.md](decisiones.md): "El destacado no se repite en la lista".
 
 **Qué costó.**
 
@@ -299,7 +305,11 @@ ecualizador del destacado se ve siempre y solo se mueve en vivo".
 - **Un alto que cambia sin saltos.** El widget cambia de alto entre estados.
   CSS no anima desde ni hacia `auto`: un `ResizeObserver` mide el contenido,
   el alto se pasa en píxeles y la primera medida se aplica sin animar. El
-  esqueleto de carga tiene las medidas del caso común.
+  esqueleto de carga tenía que medir lo mismo que el caso común, y medía
+  4,5 px menos: la barra que reemplaza al rótulo de la lista medía 12 px y la
+  línea del rótulo, 16,5. Con la transición, el salto no se notaba; midiendo
+  en Chrome headless, sí. La barra pasó a ir dentro de una línea con las
+  clases del rótulo.
 - **Diseñar para el caso común.** Las pestañas giraban alrededor de "sonando
   ahora", que casi nunca pasa cuando alguien entra, y la selección del
   tocadiscos no mostraba nada que la lista no tuviera. Las dos cosas se
@@ -483,9 +493,10 @@ En cada etapa, antes de commitear:
   JSON roto o nunca responde, **con copia y sin copia**. En Chrome headless,
   por DevTools Protocol: que la isla se haya hidratado, qué texto se ve, que
   no haya texto de error en el HTML del widget ni en el árbol de
-  accesibilidad, el cartel "En vivo", el ecualizador (quieto o animado, y
-  quieto con movimiento reducido) y que el alto de la card no cambie entre
-  estados con datos.
+  accesibilidad, que el destacado no se repita en la lista, el cartel "En
+  vivo" (visible y en el árbol de accesibilidad solo con tema en vivo) y que
+  el alto de la card no cambie entre el esqueleto, la copia y los datos, con
+  y sin tema en vivo.
 - El cambio de idioma, en Chrome headless manejado por DevTools Protocol, con
   click real en el selector: desde Skills, Stack y la mitad de Proyectos en
   la home y desde la mitad de un caso, en ida y vuelta, a 375 y 1440 px, con
