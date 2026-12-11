@@ -734,6 +734,10 @@ necesitan.
 
 ### Un estado explícito para cada respuesta del endpoint
 
+> **Reemplazada en parte** por "El widget de música nunca muestra un error":
+> el endpoint sigue respondiendo un estado por caso, pero el widget ya no
+> muestra nada distinto según el error.
+
 **Contexto.** La API de música puede fallar de varias maneras (usuario
 inexistente, límite superado, caída, respuesta que no se entiende, demora), y
 el widget tiene que mostrar algo distinto según el caso.
@@ -794,8 +798,80 @@ opcional en `env.schema`, y el endpoint chequea que esté. El About la lee en
 el build para el link al perfil; sin ella, el link va a la home de
 ListenBrainz. Con Last.fm había además una clave secreta; ahora no hace falta.
 
-**Por qué.** Si falta, el endpoint responde `not-configured` y el widget
-muestra su mensaje de error, en vez de una falla sin explicación.
+**Por qué.** Si falta, el endpoint responde `not-configured` en vez de una
+falla sin explicación, y el build no arma la copia del widget.
+
+### El widget de música nunca muestra un error
+
+**Contexto.** En una presentación en vivo del sitio, el pedido a
+ListenBrainz falló y el widget mostró "No pude cargar la música ahora." Un
+mensaje de error en un detalle secundario del About le dice al visitante que
+algo del sitio está roto, aunque el resto funcione. Que se corte la conexión
+entre Spotify y ListenBrainz no produce ese mensaje: ListenBrainz sigue
+devolviendo las escuchas anteriores y el widget las muestra. El mensaje sale
+solo cuando falla el pedido a la API (caída, demora, límite) o la red del
+navegador.
+
+**Decisión.**
+
+- **Copia del build.** Al generar el sitio, el About pide los últimos 5 a
+  ListenBrainz con el mismo código que el endpoint
+  (`src/utils/listenBrainz.js`, solo de servidor) y se los pasa al widget
+  como datos iniciales. El widget los muestra apenas carga, sin esqueleto, y
+  después pide el endpoint.
+- **Solo una respuesta `ok` cambia lo que se ve.** Cualquier otra (vacía,
+  cualquier error, la red caída, un JSON roto) deja lo que había.
+- **Sin "en vivo" en la copia.** El build no pide el tema en curso y la copia
+  llega con `isNowPlaying: false`. Los tiempos relativos ya no se mostraban.
+  Si un refresco falla después de mostrar datos en vivo, los temas quedan y
+  el cartel se apaga.
+- **Sin copia y sin respuesta `ok`:** el disco con la G y una frase neutra,
+  la misma para "vacío" y para cualquier error: "Normalmente, acá aparece lo
+  que escucho mientras diseño." / "Usually, the music I design to shows up
+  here." Salen las keys `now_playing.error` y `now_playing.empty`; entra
+  `now_playing.no_tracks`.
+- **El build nunca falla por ListenBrainz.** El pedido se corta a los 5 s y
+  cualquier falla devuelve `null`, con un aviso en el log del build. `/en` y
+  `/es` se generan en el mismo proceso y comparten un solo pedido.
+- **El endpoint no cambia:** sigue respondiendo un estado y un código HTTP
+  por caso, para quien lo consulte con `curl` o lea los logs.
+- **Lectores de pantalla:** el widget no tiene región `aria-live`, así que
+  ningún cambio se anuncia, y no queda ningún texto de error en el DOM.
+- **El rótulo sigue siendo "Últimos 5"** también con la copia: son los
+  últimos 5 al generar el sitio, el rótulo no promete una fecha, y uno
+  distinto según de dónde vienen los datos sería una pieza más para algo que
+  casi nunca se ve.
+
+**Por qué.** El widget es un detalle personal: lo que tiene que hacer es
+mostrar música, no explicar por qué no puede. Una copia de hace unos días es
+más útil que un error, y sigue siendo cierta: los temas sonaron; lo único que
+dejaría de serlo es "en vivo", y la copia nunca lo muestra. La frase sin datos
+es cierta pase lo que pase y explica para qué está ese lugar. Vacío y error
+comparten estado porque el visitante no puede hacer nada distinto en uno u
+otro (Hick: un estado menos que leer).
+
+### `stale-if-error` evaluado y descartado por ahora
+
+**Contexto.** La copia del build tiene la edad del último deploy. La CDN de
+Vercel acepta `stale-if-error`: si la función responde con un error, sirve
+la última respuesta buena durante el tiempo indicado, y eso daría una copia
+más nueva.
+
+**Decisión.** No se usa por ahora: alcanza con la copia del build. Queda
+como mejora posible en el README.
+
+**Por qué.**
+
+- **No se puede verificar con nuestros errores.** La documentación de Vercel
+  nombra como disparadores el 500, las fallas de red y las de DNS. No dice si
+  el 502, el 503 y el 504 del endpoint lo activan, y sin una caída real de
+  ListenBrainz no hay forma de probarlo. Pasar todos los errores a 500 haría
+  que el código HTTP dejara de decir qué pasó.
+- **Podría prender un "En vivo" falso.** Una respuesta guardada de horas
+  atrás puede traer un tema con `isNowPlaying`. Evitarlo pedía sumar la hora
+  de la respuesta al JSON y compararla en el widget: una pieza más.
+- **No reemplaza a la copia.** La caché es por región y cada deploy arranca
+  con una nueva: justo después de publicar no hay nada guardado.
 
 ### Nombres de lo que registró el reproductor; portada solo si el emparejamiento coincide
 
@@ -1054,7 +1130,9 @@ Tailwind v4 dejaba la animación siempre corriendo (ver la bitácora).
   texto en la tinta oscura de la marca (`#111110`, fija en los dos temas),
   que da 5:1. El lector de pantalla oye "Sonando ahora" solo cuando está
   prendido; apagado no se anuncia nada.
-- **La fila del tema que suena conserva su ecualizador.**
+- **La fila del tema que suena conserva su ecualizador.** (Después pasó a
+  verse siempre: ver "El ecualizador del destacado se ve siempre y solo se
+  mueve en vivo".)
 
 **Por qué.** El giro pasa a ser ambiente: dice "esto es música" en cualquier
 momento, que es lo que el widget tiene que transmitir. El estado real, que es
@@ -1073,6 +1151,38 @@ real de estudio es un bloque que se prende, sin efectos. Además, el texto en
 terracota sobre la card no llegaba al contraste a 11 px; el texto oscuro
 sobre el relleno terracota sí.
 
+### El ecualizador del destacado se ve siempre y solo se mueve en vivo
+
+> Reemplaza a "La fila del tema que suena conserva su ecualizador", de "El
+> disco gira siempre; el estado en vivo lo dice el cartel".
+
+**Contexto.** El ecualizador aparecía solo en la fila del tema que suena, así
+que casi nunca se veía: la mayoría de las visitas caen cuando no estoy
+escuchando nada, y con la copia del build no suena nada nunca.
+
+**Decisión.** La fila del destacado, la primera de "Últimos 5", lleva siempre
+el ecualizador en lugar del "01".
+
+- **Quieto si no suena nada:** tres barras bajas (4, 6 y 4 px), sin
+  animación, en `--ink-subtle`, el token de lo decorativo.
+- **En movimiento y en terracota si el tema suena** (`isNowPlaying`), junto
+  con el cartel "En vivo".
+- **Con movimiento reducido, siempre quieto:** en vivo lo dicen el cartel, la
+  terracota de las barras y el "Sonando ahora" para lectores de pantalla.
+- **Decorativo** (`aria-hidden`), y siempre en el mismo lugar, 12 px de alto
+  en la columna del número: el alto y el layout del widget no cambian entre un
+  estado y otro (318,5 px medidos en los dos casos).
+
+**Por qué quieto y no animado siempre.** Quieto ya dice "esto es música" de
+un vistazo, que es lo que se buscaba. El movimiento dice otra cosa: unas
+barras que suben y bajan son la señal conocida de "sonando ahora" (Jakob).
+Si se movieran siempre, el widget afirmaría que suena algo cuando no, y no
+puede decir algo que no es cierto. Con el disco es distinto: uno quieto no se
+lee como música y uno que gira no promete nada, por eso gira siempre, como
+ambiente. El ecualizador en movimiento sí promete, así que queda atado al
+estado real, como el cartel. Las barras quietas van en tinta tenue, igual que
+el cartel apagado, para que el estado no dependa solo del movimiento.
+
 ### El alto del widget se anima
 
 **Contexto.** Los estados vacío y error tenían una altura mínima pensada para
@@ -1083,8 +1193,8 @@ lista.
 **Decisión.** La tarjeta mide el alto de su contenido con un
 `ResizeObserver` y lo anima con una transición CSS de 0,6 s con la curva de
 la marca. La altura mínima se fue: el esqueleto de carga ya tiene las medidas
-del contenido, y vacío y error muestran el disco con el
-mensaje al lado. En el tocadiscos, el bloque de arriba mide siempre lo que
+del contenido, y sin datos el widget muestra el disco con
+la frase al lado. En el tocadiscos, el bloque de arriba mide siempre lo que
 el disco: el título se corta en dos líneas, con `text-wrap: balance` para
 que no quede una palabra sola en la segunda ("Another One / Bites the Dust",
 no "Another One Bites the / Dust"). Con movimiento reducido, la regla global

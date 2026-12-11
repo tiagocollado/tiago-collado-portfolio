@@ -137,8 +137,11 @@ Spotify ──► ListenBrainz ──► /api/now-playing.json ──► NowPlay
   aparecer. El endpoint
   [`now-playing.json.js`](src/pages/api/now-playing.json.js) pide
   `/1/user/{usuario}/listens` y `/1/user/{usuario}/playing-now`, y devuelve
-  solo título, artista, álbum, portada y fecha de cada tema. El navegador
-  nunca habla con ListenBrainz.
+  solo título, artista, álbum, portada y fecha de cada tema. Los pedidos y
+  esa forma de cada tema viven en
+  [`listenBrainz.js`](src/utils/listenBrainz.js), que solo corre en el
+  servidor y también arma la copia del build. El navegador nunca habla con
+  ListenBrainz.
 - **Configuración.** `LISTENBRAINZ_USERNAME` es una variable pública de
   servidor (`astro:env`): el usuario no es un secreto, pero solo lo leen el
   endpoint y el About, en el build, para el link al perfil. En producción va
@@ -147,8 +150,10 @@ Spotify ──► ListenBrainz ──► /api/now-playing.json ──► NowPlay
   un segundo después, el tema en curso: la API pide no hacer más de un pedido
   por segundo. Si el segundo pedido falla, el widget muestra los últimos 5
   sin "en vivo". El endpoint devuelve el que suena (si hay) seguido de los
-  últimos 5, y el widget muestra 5 contando el destacado. Si hay uno en
-  curso, se prende el cartel "En vivo" y su fila lleva un ecualizador.
+  últimos 5, y el widget muestra 5 contando el destacado. La fila del
+  destacado lleva siempre un ecualizador en lugar del número: quieto (barras
+  bajas, en tinta tenue) si no suena nada, y en movimiento, junto con el
+  cartel "En vivo", si el tema suena ahora.
 - **Nombres y portadas.** Título, artista y álbum salen de lo que registró el
   reproductor (`track_metadata`), no del emparejamiento con MusicBrainz
   (`mbid_mapping`), que a veces se equivoca de tema. La portada sí sale del
@@ -161,6 +166,14 @@ Spotify ──► ListenBrainz ──► /api/now-playing.json ──► NowPlay
   escucha.
 - **Links.** Los temas van como texto. El único link es el crédito, "vía
   ListenBrainz", al perfil público.
+- **Copia del build.** Al generar el sitio, el About pide los últimos 5 a
+  ListenBrainz (solo `/listens`: en una página estática, "en vivo" no sería
+  cierto) y los deja en la página como datos iniciales del widget. `/en` y
+  `/es` comparten un solo pedido. El widget muestra la copia apenas carga y
+  después pide el endpoint: si responde `ok`, la reemplaza; con cualquier
+  otra respuesta, se queda con ella. El build nunca falla por ListenBrainz:
+  el pedido se corta a los 5 s y, ante cualquier falla, avisa en el log y
+  sigue sin copia.
 - **Actualización y caché.** El widget pide los datos al entrar en pantalla y
   de nuevo al volver a la pestaña, si pasó más de un minuto. Las respuestas
   correctas se guardan 30 s en la CDN de Vercel
@@ -187,10 +200,16 @@ Spotify ──► ListenBrainz ──► /api/now-playing.json ──► NowPlay
   `unavailable` (503 si ListenBrainz está caído, 502 si rechaza el pedido o
   la respuesta no se entiende), `timeout` (504) y `not-configured` (500,
   falta la variable).
-- **Estados del widget.**
-  - Al cargar: un esqueleto con las medidas del contenido, sin saltos de alto.
-  - Sin temas: "Todavía no registré ningún tema."
-  - Cualquier error: "No pude cargar la música ahora."
+- **Estados del widget.** Nunca muestra un error, ni en pantalla ni para
+  lectores de pantalla.
+  - Con copia del build: la copia de entrada, sin "en vivo"; la reemplaza
+    solo una respuesta `ok`.
+  - Sin copia, mientras carga: un esqueleto con las medidas del contenido,
+    sin saltos de alto.
+  - Sin copia y sin respuesta `ok` (vacío o cualquier error): el disco con
+    la G y "Normalmente, acá aparece lo que escucho mientras diseño."
+  - Si un refresco falla después de mostrar datos en vivo, los temas quedan
+    y el cartel "En vivo" se apaga: ya no se sabe si suena.
   - Sin JavaScript, el widget no se muestra.
 
 ## Responsive y accesibilidad
@@ -207,7 +226,7 @@ Spotify ──► ListenBrainz ──► /api/now-playing.json ──► NowPlay
   `--ink-secondary` a 7,1:1 o más; subrayado de la skill activa a 5,04:1
   (oscuro) y 3,76:1 (claro).
 - **Movimiento reducido**: entradas solo con fade, grilla de puntos quieta,
-  disco sin girar, cambio de skill instantáneo.
+  disco sin girar y ecualizador quieto, cambio de skill instantáneo.
 - **Sin JavaScript**: el contenido se ve, salvo los títulos animados (ver
   [Limitaciones y mejoras](#limitaciones-y-mejoras)), y Skills abre todos sus
   paneles.
@@ -273,9 +292,15 @@ Limitaciones:
 - Título y meta description iguales en todas las páginas, y en inglés en `/es/`; sin canonical ni `hreflang` en el HTML.
 - Los títulos que entran letra por letra no se ven sin JavaScript.
 - `npm audit` reporta avisos en dependencias de build del adapter de Vercel.
+- La copia del widget de música tiene la edad del último deploy: si
+  ListenBrainz falla, el widget muestra los temas de ese momento.
 
 Mejoras previstas:
 
 - SEO por página: canonical, `hreflang` en el HTML y título y descripción propios.
 - Una página `/projects` con todos los casos.
 - Una auditoría de Lighthouse sobre el sitio publicado.
+- `stale-if-error` en la respuesta del endpoint de música, para que la CDN
+  siga sirviendo la última respuesta buena si ListenBrainz falla (ver
+  "`stale-if-error` evaluado y descartado por ahora" en
+  [decisiones.md](docs/proceso/decisiones.md)).

@@ -241,6 +241,18 @@ la respuesta y los estados; salieron la clave secreta y el estado de perfil
 privado. El tema destacado ganó la portada, como etiqueta del vinilo, y los
 temas pasaron a texto: el único link es el crédito, al perfil público.
 
+**Sin mensajes de error.** En una presentación en vivo, el pedido a
+ListenBrainz falló y el widget mostró su mensaje de error. Ahora el build
+deja en la página una copia de los últimos 5 temas, el widget la muestra de
+entrada y solo la reemplaza una respuesta correcta del endpoint. Sin copia,
+muestra el disco con una frase neutra en vez del error. La lógica de
+ListenBrainz pasó a `src/utils/listenBrainz.js`, compartida por el endpoint y
+el build. El ecualizador del tema destacado se ve siempre: quieto si no
+suena nada y en movimiento solo en vivo. El porqué está en
+[decisiones.md](decisiones.md): "El widget de música nunca muestra un
+error", "`stale-if-error` evaluado y descartado por ahora" y "El
+ecualizador del destacado se ve siempre y solo se mueve en vivo".
+
 **Qué costó.**
 
 - **`vercel.json` dejó de ser confiable.** Con el adapter, el build le pasa a
@@ -311,6 +323,25 @@ temas pasaron a texto: el único link es el crédito, al perfil público.
   endpoint. **Límite**: jsdom no aplica CSS, así que estas pruebas confirman
   qué clases tiene cada elemento, no qué hace la cascada. Lo que depende del
   orden de las reglas se revisa en el CSS del build y en el navegador.
+- **El error no venía de donde parecía.** El mensaje de error se atribuyó a
+  la conexión entre Spotify y ListenBrainz, pero si esa conexión se corta,
+  ListenBrainz sigue devolviendo las escuchas anteriores y el widget las
+  muestra sin errores. El mensaje solo podía salir de un pedido fallido a la
+  API o de la red del navegador. La solución cubre todos los casos igual.
+- **Un build que no puede depender de una API externa.** La copia se pide
+  mientras se genera el About, y una API caída no puede frenar un deploy. El
+  pedido tiene el mismo tope de 5 s que el endpoint y cualquier falla se
+  convierte en "sin copia", con un aviso en el log. Para probarlo, el mismo
+  reemplazo de `fetch` se cargó en el build con `NODE_OPTIONS=--import`: con
+  la red caída, demora, 404, 429, 500, JSON roto, respuesta sin datos y lista
+  vacía, el build terminó bien, sin copia y con un solo pedido para los dos
+  idiomas.
+- **Una isla que no se hidrataba en la prueba.** `client:visible` hidrata
+  cuando el widget entra en pantalla. Con una ventana de 6000 px de alto, el
+  hero (`min-h-screen`) la ocupaba entera y el widget nunca entraba, así que
+  la primera pasada daba la copia en todos los casos, incluso con respuesta
+  correcta. Se corrigió con una ventana normal y scroll hasta el widget, y la
+  prueba ahora verifica que la isla se haya hidratado antes de mirar nada.
 
 ---
 
@@ -446,6 +477,15 @@ En cada etapa, antes de commitear:
   link sea el del crédito y que el endpoint espere un segundo entre sus dos
   pedidos. El layout (por ejemplo, que el widget no supere al texto del
   About) también se mide en Chrome headless.
+- Que el widget nunca muestre un error: el build con el reemplazo de `fetch`
+  en cada falla de ListenBrainz (tiene que terminar bien y sin copia), y el
+  build servido con un endpoint falso que responde cada estado, la red caída,
+  JSON roto o nunca responde, **con copia y sin copia**. En Chrome headless,
+  por DevTools Protocol: que la isla se haya hidratado, qué texto se ve, que
+  no haya texto de error en el HTML del widget ni en el árbol de
+  accesibilidad, el cartel "En vivo", el ecualizador (quieto o animado, y
+  quieto con movimiento reducido) y que el alto de la card no cambie entre
+  estados con datos.
 - El cambio de idioma, en Chrome headless manejado por DevTools Protocol, con
   click real en el selector: desde Skills, Stack y la mitad de Proyectos en
   la home y desde la mitad de un caso, en ida y vuelta, a 375 y 1440 px, con
